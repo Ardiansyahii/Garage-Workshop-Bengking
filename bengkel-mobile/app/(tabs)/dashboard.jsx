@@ -1,22 +1,23 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   View,
   Text,
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
-  Alert,
   StatusBar,
   StyleSheet,
   Modal,
   Image,
+  TextInput,
+  Platform,
 } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   Wrench,
-  LogOut,
   MapPin,
   Phone,
   Store,
@@ -24,18 +25,48 @@ import {
   X,
   Tag,
   Clock,
+  Search,
+  SlidersHorizontal,
+  ArrowDownAZ,
+  ArrowUpAZ,
+  RotateCcw,
+  Check,
 } from "lucide-react-native";
 import BottomNavBar from "../../components/Bottomnavbar"; // sesuaikan path relatif ini dengan lokasi folder components kamu
+import API_URL from "../../config/api";
 
-import { fetchWithAuth, formatRupiah, ROUTES } from "../../lib/api";
-import { getUser, clearSession } from "../../lib/storage";
+// API Helper pengganti fetchWithAuth
+const fetchWithAuth = async (url, options = {}) => {
+  const token = await AsyncStorage.getItem("auth_token");
+  const headers = {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...options.headers,
+  };
+  const response = await fetch(`${API_URL}${url}`, { ...options, headers });
+  return await response.json();
+};
+
+// Helper format harga ke Rupiah
+const formatRupiah = (value) => {
+  const number = Number(value) || 0;
+  return `Rp${number.toLocaleString("id-ID")}`;
+};
+
+// Opsi rentang harga untuk filter layanan
+const PRICE_RANGES = [
+  { key: "all", label: "Semua Harga" },
+  { key: "under100", label: "< Rp100rb" },
+  { key: "100to300", label: "Rp100rb - Rp300rb" },
+  { key: "over300", label: "> Rp300rb" },
+];
 
 export default function UserDashboardScreen() {
   const router = useRouter();
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // ============== STATE: BENGKEL & LAYANAN (E-COMMERCE STYLE) ==============
+  // ============== STATE: BENGKEL & LAYANAN ==============
   const [bengkels, setBengkels] = useState([]);
   const [isLoadingBengkels, setIsLoadingBengkels] = useState(true);
 
@@ -44,22 +75,39 @@ export default function UserDashboardScreen() {
   const [bengkelServices, setBengkelServices] = useState([]);
   const [isLoadingServices, setIsLoadingServices] = useState(false);
 
-  // ============== STATE: KONFIRMASI LAYANAN (harga & estimasi waktu) ==============
+  // ============== STATE: KONFIRMASI LAYANAN ==============
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [pendingService, setPendingService] = useState(null);
+
+  // ============== STATE: PENCARIAN & FILTER BENGKEL ==============
+  const [searchQuery, setSearchQuery] = useState("");
+  const [locationFilter, setLocationFilter] = useState("");
+  const [sortOption, setSortOption] = useState("name_asc"); // name_asc | name_desc
+
+  const [filterModalVisible, setFilterModalVisible] = useState(false);
+  const [draftLocationFilter, setDraftLocationFilter] = useState("");
+  const [draftSortOption, setDraftSortOption] = useState("name_asc");
+
+  // ============== STATE: PENCARIAN & FILTER LAYANAN (di dalam modal bengkel) ==============
+  const [serviceSearch, setServiceSearch] = useState("");
+  const [servicePriceRange, setServicePriceRange] = useState("all");
+  const [serviceSort, setServiceSort] = useState("default"); // default | price_asc | price_desc
 
   // Initialize User Session
   useEffect(() => {
     const initSession = async () => {
       try {
-        const storedUser = await getUser();
+        const storedUser =
+          (await AsyncStorage.getItem("user")) ||
+          (await AsyncStorage.getItem("user_session"));
         if (!storedUser) {
-          router.replace(ROUTES.login);
+          router.replace("/login");
           return;
         }
-        setUser(storedUser);
+        const parsedUser = JSON.parse(storedUser);
+        setUser(parsedUser);
       } catch (e) {
-        router.replace(ROUTES.login);
+        router.replace("/login");
       } finally {
         setIsLoading(false);
       }
@@ -70,7 +118,7 @@ export default function UserDashboardScreen() {
   }, []);
 
   // ==========================================
-  // FETCH: Daftar Bengkel (list "toko" e-commerce)
+  // FETCH: Daftar Bengkel
   // ==========================================
   const fetchBengkels = async () => {
     try {
@@ -87,7 +135,7 @@ export default function UserDashboardScreen() {
   };
 
   // ==========================================
-  // FETCH: Layanan milik Bengkel tertentu ("produk" toko)
+  // FETCH: Layanan milik Bengkel tertentu
   // ==========================================
   const fetchBengkelServices = async (bengkelId) => {
     try {
@@ -110,6 +158,9 @@ export default function UserDashboardScreen() {
   const openBengkelModal = (bengkel) => {
     setSelectedBengkel(bengkel);
     setBengkelModalVisible(true);
+    setServiceSearch("");
+    setServicePriceRange("all");
+    setServiceSort("default");
     fetchBengkelServices(bengkel.id);
   };
 
@@ -119,7 +170,6 @@ export default function UserDashboardScreen() {
     setBengkelServices([]);
   };
 
-  // Saat tombol "Booking" pada sebuah layanan ditekan -> buka modal konfirmasi dulu
   const handlePressService = (service) => {
     setPendingService(service);
     setConfirmVisible(true);
@@ -130,64 +180,134 @@ export default function UserDashboardScreen() {
     setPendingService(null);
   };
 
-  // Lanjut booking dengan bengkel & layanan yang sudah dikonfirmasi
   const handleConfirmService = () => {
-  if (!pendingService) return;
+    if (!pendingService) return;
 
-  const bengkelId = selectedBengkel?.id;
-  const bengkelName = selectedBengkel?.name;
-  const serviceId = pendingService?.id;
-  const serviceName = pendingService?.service_name;
+    const bengkelId = selectedBengkel?.id;
+    const bengkelName = selectedBengkel?.name;
+    const serviceId = pendingService?.id;
+    const serviceName = pendingService?.service_name;
 
-  // Tutup semua modal dulu
-  setConfirmVisible(false);
-  setBengkelModalVisible(false);
-  setPendingService(null);
+    setConfirmVisible(false);
+    setBengkelModalVisible(false);
+    setPendingService(null);
 
-  // Beri jeda sedikit supaya animasi modal selesai dulu sebelum pindah halaman
-  setTimeout(() => {
-    router.push({
-      pathname: "/booking",
-      params: {
-        bengkel_id: bengkelId,
-        bengkel_name: bengkelName,
-        service_id: serviceId,
-        service_name: serviceName,
-      },
-    });
-  }, 150);
-};  
-  const handleLogout = () => {
-    Alert.alert("Keluar Akun", "Apakah kamu yakin ingin keluar dari sesi ini?", [
-      { text: "Batal", style: "cancel" },
-      {
-        text: "Ya, Keluar",
-        style: "destructive",
-        onPress: async () => {
-          await clearSession();
-          router.replace(ROUTES.login);
+    setTimeout(() => {
+      router.push({
+        pathname: "/booking",
+        params: {
+          bengkel_id: bengkelId,
+          bengkel_name: bengkelName,
+          service_id: serviceId,
+          service_name: serviceName,
         },
-      },
-    ]);
+      });
+    }, 150);
   };
+
+  // ==========================================
+  // FILTER & SORT: Bengkel (pencarian nama/alamat + filter lokasi + urutan)
+  // ==========================================
+  const filteredBengkels = useMemo(() => {
+    let list = [...bengkels];
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      list = list.filter(
+        (b) =>
+          b.name?.toLowerCase().includes(q) ||
+          b.address?.toLowerCase().includes(q)
+      );
+    }
+
+    if (locationFilter.trim()) {
+      const q = locationFilter.trim().toLowerCase();
+      list = list.filter((b) => b.address?.toLowerCase().includes(q));
+    }
+
+    list.sort((a, b) => {
+      if (sortOption === "name_desc") {
+        return (b.name || "").localeCompare(a.name || "");
+      }
+      return (a.name || "").localeCompare(b.name || "");
+    });
+
+    return list;
+  }, [bengkels, searchQuery, locationFilter, sortOption]);
+
+  const activeFilterCount =
+    (locationFilter.trim() ? 1 : 0) + (sortOption !== "name_asc" ? 1 : 0);
+
+  const openFilterModal = () => {
+    setDraftLocationFilter(locationFilter);
+    setDraftSortOption(sortOption);
+    setFilterModalVisible(true);
+  };
+
+  const applyFilter = () => {
+    setLocationFilter(draftLocationFilter);
+    setSortOption(draftSortOption);
+    setFilterModalVisible(false);
+  };
+
+  const resetFilter = () => {
+    setDraftLocationFilter("");
+    setDraftSortOption("name_asc");
+  };
+
+  // ==========================================
+  // FILTER & SORT: Layanan di dalam bengkel (pencarian + harga + urutan)
+  // ==========================================
+  const filteredServices = useMemo(() => {
+    let list = [...bengkelServices];
+
+    if (serviceSearch.trim()) {
+      const q = serviceSearch.trim().toLowerCase();
+      list = list.filter(
+        (s) =>
+          s.service_name?.toLowerCase().includes(q) ||
+          s.description?.toLowerCase().includes(q)
+      );
+    }
+
+    if (servicePriceRange !== "all") {
+      list = list.filter((s) => {
+        const price = Number(s.price) || 0;
+        if (servicePriceRange === "under100") return price < 100000;
+        if (servicePriceRange === "100to300")
+          return price >= 100000 && price <= 300000;
+        if (servicePriceRange === "over300") return price > 300000;
+        return true;
+      });
+    }
+
+    if (serviceSort === "price_asc") {
+      list.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
+    } else if (serviceSort === "price_desc") {
+      list.sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
+    }
+
+    return list;
+  }, [bengkelServices, serviceSearch, servicePriceRange, serviceSort]);
 
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#dc2626" />
+        <ActivityIndicator size="large" color="#18181b" />
         <Text style={styles.loadingText}>Memuat data...</Text>
+        <BottomNavBar activeTab="home" />
       </View>
     );
   }
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#000" />
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
       {/* BACKGROUND IMAGE */}
       <View style={StyleSheet.absoluteFillObject}>
         <Image
-          source={require("../../assets/workshop-bg.png")} // Sesuaikan path gambar lokal Anda
+          source={require("../../assets/workshop-bg.png")}
           style={styles.bgImage}
           resizeMode="cover"
         />
@@ -206,11 +326,6 @@ export default function UserDashboardScreen() {
           </View>
         </View>
 
-        <View style={styles.headerActions}>
-          <TouchableOpacity onPress={handleLogout} style={styles.btnLogout}>
-            <LogOut size={14} color="#d4d4d8" />
-          </TouchableOpacity>
-        </View>
       </View>
 
       {/* MAIN CONTENT */}
@@ -219,78 +334,242 @@ export default function UserDashboardScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* ================= SECTION: BENGKEL PARTNER (STORE CARDS ala E-COMMERCE) ================= */}
-        <View style={styles.sectionHeaderRow}>
-          <View>
-            <Text style={styles.sectionTitle}>Bengkel Partner</Text>
-            <Text style={styles.sectionSubtitle}>
-              Pilih bengkel rekanan untuk lihat layanan & booking langsung
-            </Text>
+        {/* ================= HERO PENCARIAN ================= */}
+        <View style={styles.searchHero}>
+          <View style={styles.searchHeroGlow} />
+          <Text style={styles.searchHeroTitle}>Butuh servis kendaraan?</Text>
+          <Text style={styles.searchHeroSubtitle}>
+            Cari bengkel rekanan terdekat & booking langsung
+          </Text>
+
+          <View style={styles.searchBarRow}>
+            <View style={styles.searchBarWrap}>
+              <Search size={16} color="#71717a" />
+              <TextInput
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder="Cari nama bengkel atau alamat..."
+                placeholderTextColor="#a1a1aa"
+                style={styles.searchInput}
+              />
+              {searchQuery.length > 0 && (
+                <TouchableOpacity onPress={() => setSearchQuery("")}>
+                  <X size={16} color="#71717a" />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <TouchableOpacity
+              style={styles.filterButton}
+              onPress={openFilterModal}
+              activeOpacity={0.8}
+            >
+              <SlidersHorizontal size={17} color="#fff" />
+              {activeFilterCount > 0 && (
+                <View style={styles.filterBadge}>
+                  <Text style={styles.filterBadgeText}>
+                    {activeFilterCount}
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
           </View>
+
+          {(locationFilter.trim() || sortOption !== "name_asc") && (
+            <View style={styles.activeChipRow}>
+              {locationFilter.trim() ? (
+                <View style={styles.activeChip}>
+                  <MapPin size={11} color="#18181b" />
+                  <Text style={styles.activeChipText} numberOfLines={1}>
+                    {locationFilter}
+                  </Text>
+                  <TouchableOpacity onPress={() => setLocationFilter("")}>
+                    <X size={12} color="#71717a" />
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+              {sortOption !== "name_asc" ? (
+                <View style={styles.activeChip}>
+                  <ArrowUpAZ size={11} color="#18181b" />
+                  <Text style={styles.activeChipText}>Nama Z-A</Text>
+                  <TouchableOpacity onPress={() => setSortOption("name_asc")}>
+                    <X size={12} color="#71717a" />
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+            </View>
+          )}
+        </View>
+
+        {/* ================= SECTION: DAFTAR BENGKEL ================= */}
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionTitle}>Bengkel Partner</Text>
+          {!isLoadingBengkels && (
+            <Text style={styles.resultCountText}>
+              {filteredBengkels.length} ditemukan
+            </Text>
+          )}
         </View>
 
         {isLoadingBengkels ? (
           <View style={styles.bengkelLoadingBox}>
-            <ActivityIndicator size="small" color="#dc2626" />
+            <ActivityIndicator size="small" color="#18181b" />
           </View>
-        ) : bengkels.length === 0 ? (
+        ) : filteredBengkels.length === 0 ? (
           <View style={styles.bengkelEmptyBox}>
-            <Store size={28} color="#52525b" />
+            <Store size={28} color="#a1a1aa" />
             <Text style={styles.bengkelEmptyText}>
-              Belum ada bengkel partner tersedia.
+              {bengkels.length === 0
+                ? "Belum ada bengkel partner tersedia."
+                : "Tidak ada bengkel yang cocok dengan pencarian/filter kamu."}
             </Text>
+            {bengkels.length > 0 && (
+              <TouchableOpacity
+                onPress={() => {
+                  setSearchQuery("");
+                  setLocationFilter("");
+                  setSortOption("name_asc");
+                }}
+                style={styles.clearAllBtn}
+              >
+                <RotateCcw size={12} color="#18181b" />
+                <Text style={styles.clearAllBtnText}>Reset pencarian & filter</Text>
+              </TouchableOpacity>
+            )}
           </View>
         ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.bengkelListContainer}
-            contentContainerStyle={styles.bengkelListContent}
-          >
-            {bengkels.map((bengkel) => (
+          <View style={styles.bengkelVerticalList}>
+            {filteredBengkels.map((bengkel) => (
               <TouchableOpacity
                 key={bengkel.id}
-                style={styles.bengkelCard}
+                style={styles.bengkelRowCard}
                 activeOpacity={0.8}
                 onPress={() => openBengkelModal(bengkel)}
               >
-                <View style={styles.bengkelCardBanner}>
-                  <View style={styles.bengkelCardIconWrap}>
-                    <Store size={22} color="#dc2626" />
-                  </View>
+                <View style={styles.bengkelRowIconWrap}>
+                  <Store size={20} color="#18181b" />
                 </View>
 
-                <View style={styles.bengkelCardBody}>
-                  <Text style={styles.bengkelCardName} numberOfLines={1}>
+                <View style={styles.bengkelRowBody}>
+                  <Text style={styles.bengkelRowName} numberOfLines={1}>
                     {bengkel.name}
                   </Text>
 
-                  <View style={styles.bengkelCardRow}>
-                    <MapPin size={12} color="#a1a1aa" />
-                    <Text style={styles.bengkelCardRowText} numberOfLines={1}>
+                  <View style={styles.bengkelRowMetaLine}>
+                    <MapPin size={11} color="#71717a" />
+                    <Text style={styles.bengkelRowMetaText} numberOfLines={1}>
                       {bengkel.address}
                     </Text>
                   </View>
 
-                  <View style={styles.bengkelCardRow}>
-                    <Phone size={12} color="#a1a1aa" />
-                    <Text style={styles.bengkelCardRowText} numberOfLines={1}>
+                  <View style={styles.bengkelRowMetaLine}>
+                    <Phone size={11} color="#71717a" />
+                    <Text style={styles.bengkelRowMetaText} numberOfLines={1}>
                       {bengkel.phone}
                     </Text>
                   </View>
-
-                  <View style={styles.bengkelCardFooter}>
-                    <Text style={styles.bengkelCardCta}>Lihat Layanan</Text>
-                    <ChevronRight size={14} color="#dc2626" />
-                  </View>
                 </View>
+
+                <ChevronRight size={18} color="#a1a1aa" />
               </TouchableOpacity>
             ))}
-          </ScrollView>
+          </View>
         )}
       </ScrollView>
 
-      {/* ================= MODAL: DETAIL BENGKEL + DAFTAR LAYANAN (ala "produk toko") ================= */}
+      {/* ================= MODAL: FILTER BENGKEL (LOKASI & URUTAN) ================= */}
+      <Modal
+        visible={filterModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setFilterModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.filterModalContent}>
+            <View style={styles.filterModalHeader}>
+              <Text style={styles.filterModalTitle}>Filter Bengkel</Text>
+              <TouchableOpacity
+                onPress={() => setFilterModalVisible(false)}
+                style={styles.confirmModalCloseBtn}
+              >
+                <X size={16} color="#71717a" />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.filterGroupLabel}>Lokasi / Alamat</Text>
+            <View style={styles.filterInputWrap}>
+              <MapPin size={15} color="#71717a" />
+              <TextInput
+                value={draftLocationFilter}
+                onChangeText={setDraftLocationFilter}
+                placeholder="cth: Kopo, Soekarno-Hatta, Buah Batu..."
+                placeholderTextColor="#a1a1aa"
+                style={styles.filterInput}
+              />
+            </View>
+
+            <Text style={styles.filterGroupLabel}>Urutkan</Text>
+            <View style={styles.sortOptionList}>
+              <TouchableOpacity
+                style={styles.sortOptionRow}
+                onPress={() => setDraftSortOption("name_asc")}
+              >
+                <View style={styles.sortOptionLabelRow}>
+                  <ArrowDownAZ size={15} color="#71717a" />
+                  <Text style={styles.sortOptionText}>Nama (A-Z)</Text>
+                </View>
+                <View
+                  style={[
+                    styles.radioOuter,
+                    draftSortOption === "name_asc" && styles.radioOuterActive,
+                  ]}
+                >
+                  {draftSortOption === "name_asc" && (
+                    <Check size={12} color="#fff" />
+                  )}
+                </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.sortOptionRow}
+                onPress={() => setDraftSortOption("name_desc")}
+              >
+                <View style={styles.sortOptionLabelRow}>
+                  <ArrowUpAZ size={15} color="#71717a" />
+                  <Text style={styles.sortOptionText}>Nama (Z-A)</Text>
+                </View>
+                <View
+                  style={[
+                    styles.radioOuter,
+                    draftSortOption === "name_desc" && styles.radioOuterActive,
+                  ]}
+                >
+                  {draftSortOption === "name_desc" && (
+                    <Check size={12} color="#fff" />
+                  )}
+                </View>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.filterModalActions}>
+              <TouchableOpacity
+                style={styles.confirmModalCancelBtn}
+                onPress={resetFilter}
+              >
+                <Text style={styles.confirmModalCancelText}>Reset</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.confirmModalOkBtn}
+                onPress={applyFilter}
+              >
+                <Text style={styles.confirmModalOkText}>Terapkan</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ================= MODAL: DETAIL BENGKEL + DAFTAR LAYANAN ================= */}
       <Modal
         visible={bengkelModalVisible}
         transparent
@@ -303,7 +582,7 @@ export default function UserDashboardScreen() {
             <View style={styles.bengkelModalHeader}>
               <View style={styles.bengkelModalHeaderInfo}>
                 <View style={styles.bengkelModalIconWrap}>
-                  <Store size={20} color="#dc2626" />
+                  <Store size={20} color="#18181b" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.bengkelModalTitle} numberOfLines={1}>
@@ -318,31 +597,100 @@ export default function UserDashboardScreen() {
                 onPress={closeBengkelModal}
                 style={styles.bengkelModalCloseBtn}
               >
-                <X size={18} color="#a1a1aa" />
+                <X size={18} color="#71717a" />
               </TouchableOpacity>
             </View>
 
             <View style={styles.bengkelModalContactRow}>
-              <Phone size={12} color="#a1a1aa" />
+              <Phone size={12} color="#71717a" />
               <Text style={styles.bengkelModalContactText}>
                 {selectedBengkel?.phone}
               </Text>
             </View>
 
+            {/* PENCARIAN LAYANAN */}
+            <View style={styles.serviceSearchWrap}>
+              <Search size={14} color="#71717a" />
+              <TextInput
+                value={serviceSearch}
+                onChangeText={setServiceSearch}
+                placeholder="Cari layanan..."
+                placeholderTextColor="#a1a1aa"
+                style={styles.serviceSearchInput}
+              />
+              {serviceSearch.length > 0 && (
+                <TouchableOpacity onPress={() => setServiceSearch("")}>
+                  <X size={14} color="#71717a" />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {/* FILTER HARGA LAYANAN */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.priceChipRow}
+              contentContainerStyle={{ gap: 8 }}
+            >
+              {PRICE_RANGES.map((range) => (
+                <TouchableOpacity
+                  key={range.key}
+                  onPress={() => setServicePriceRange(range.key)}
+                  style={[
+                    styles.priceChip,
+                    servicePriceRange === range.key && styles.priceChipActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.priceChipText,
+                      servicePriceRange === range.key &&
+                        styles.priceChipTextActive,
+                    ]}
+                  >
+                    {range.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+
+              <TouchableOpacity
+                onPress={() =>
+                  setServiceSort(
+                    serviceSort === "price_asc" ? "price_desc" : "price_asc"
+                  )
+                }
+                style={[styles.priceChip, styles.sortChip]}
+              >
+                {serviceSort === "price_desc" ? (
+                  <ArrowUpAZ size={12} color="#18181b" />
+                ) : (
+                  <ArrowDownAZ size={12} color="#18181b" />
+                )}
+                <Text style={styles.sortChipText}>
+                  {serviceSort === "price_asc"
+                    ? "Termurah"
+                    : serviceSort === "price_desc"
+                    ? "Termahal"
+                    : "Urutkan Harga"}
+                </Text>
+              </TouchableOpacity>
+            </ScrollView>
+
             <Text style={styles.bengkelModalSectionLabel}>
               Daftar Layanan Tersedia
             </Text>
 
-            {/* LIST LAYANAN / "PRODUK" */}
             {isLoadingServices ? (
               <View style={styles.bengkelLoadingBox}>
-                <ActivityIndicator size="small" color="#dc2626" />
+                <ActivityIndicator size="small" color="#18181b" />
               </View>
-            ) : bengkelServices.length === 0 ? (
+            ) : filteredServices.length === 0 ? (
               <View style={styles.bengkelEmptyBox}>
-                <Wrench size={28} color="#52525b" />
+                <Wrench size={28} color="#a1a1aa" />
                 <Text style={styles.bengkelEmptyText}>
-                  Bengkel ini belum memiliki daftar layanan.
+                  {bengkelServices.length === 0
+                    ? "Bengkel ini belum memiliki daftar layanan."
+                    : "Tidak ada layanan yang cocok dengan pencarian/filter."}
                 </Text>
               </View>
             ) : (
@@ -350,10 +698,10 @@ export default function UserDashboardScreen() {
                 style={styles.serviceScrollList}
                 showsVerticalScrollIndicator={false}
               >
-                {bengkelServices.map((service) => (
+                {filteredServices.map((service) => (
                   <View key={service.id} style={styles.serviceListItem}>
                     <View style={styles.serviceListIconWrap}>
-                      <Tag size={16} color="#dc2626" />
+                      <Tag size={16} color="#18181b" />
                     </View>
 
                     <View style={{ flex: 1 }}>
@@ -389,7 +737,7 @@ export default function UserDashboardScreen() {
         </View>
       </Modal>
 
-      {/* ================= MODAL: KONFIRMASI LAYANAN (harga & estimasi waktu) ================= */}
+      {/* ================= MODAL: KONFIRMASI LAYANAN ================= */}
       <Modal
         visible={confirmVisible}
         transparent
@@ -400,13 +748,13 @@ export default function UserDashboardScreen() {
           <View style={styles.confirmModalContent}>
             <View style={styles.confirmModalHeader}>
               <View style={styles.confirmModalIconWrap}>
-                <Tag size={18} color="#dc2626" />
+                <Tag size={18} color="#18181b" />
               </View>
               <Text style={styles.confirmModalTitle} numberOfLines={2}>
                 {pendingService?.service_name}
               </Text>
               <TouchableOpacity onPress={handleCancelConfirm} style={styles.confirmModalCloseBtn}>
-                <X size={16} color="#a1a1aa" />
+                <X size={16} color="#71717a" />
               </TouchableOpacity>
             </View>
 
@@ -447,446 +795,205 @@ export default function UserDashboardScreen() {
         </View>
       </Modal>
 
-      {/* ================= BOTTOM NAVIGATION BAR (Home / Booking / Riwayat) ================= */}
+      {/* ================= BOTTOM NAVIGATION BAR ================= */}
       <BottomNavBar activeTab="home" />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#000",
-  },
-  loadingContainer: {
-    flex: 1,
-    backgroundColor: "#000",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  loadingText: {
-    color: "#71717a",
-    fontSize: 14,
-    fontWeight: "700",
-    marginTop: 12,
-  },
-  bgImage: {
-    width: "100%",
-    height: "100%",
-    opacity: 0.3,
-  },
-  bgOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0, 0, 0, 0.75)",
-  },
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  loadingContainer: { flex: 1, backgroundColor: "#FFFFFF", justifyContent: "center", alignItems: "center" },
+  loadingText: { color: "#71717a", fontSize: 14, fontWeight: "700", marginTop: 12 },
+  bgImage: { width: "100%", height: "100%", opacity: 0.3 },
+  bgOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(255, 255, 255, 0.92)" },
   header: {
-    height: 68,
-    backgroundColor: "rgba(9, 9, 11, 0.9)",
-    borderBottomWidth: 1,
-    borderBottomColor: "#18181b",
-    paddingHorizontal: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    zIndex: 10,
+    height: 68, backgroundColor: "rgba(255, 255, 255, 0.92)", borderBottomWidth: 1, borderBottomColor: "#e4e4e7",
+    paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between", zIndex: 10,
   },
-  userInfo: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
+  userInfo: { flexDirection: "row", alignItems: "center", gap: 12 },
+  avatarIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: "#18181b", alignItems: "center", justifyContent: "center" },
+  userName: { color: "#18181b", fontSize: 14, fontWeight: "900" },
+  userPhone: { color: "#71717a", fontSize: 11, fontFamily: "monospace" },
+  scrollView: { flex: 1 },
+  scrollContent: { padding: 16, paddingBottom: 120 },
+
+  // ===== HERO PENCARIAN =====
+  searchHero: {
+    backgroundColor: "rgba(255, 255, 255, 0.92)", borderWidth: 1, borderColor: "#e4e4e7",
+    borderRadius: 22, padding: 18, marginBottom: 20, overflow: "hidden",
   },
-  avatarIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: "#dc2626",
-    alignItems: "center",
-    justifyContent: "center",
+  searchHeroGlow: {
+    position: "absolute", width: 200, height: 200, borderRadius: 100,
+    backgroundColor: "rgba(24, 24, 27, 0.06)", top: -100, right: -60,
   },
-  userName: {
-    color: "#fff",
-    fontSize: 14,
-    fontWeight: "900",
+  searchHeroTitle: { color: "#18181b", fontSize: 18, fontWeight: "900" },
+  searchHeroSubtitle: { color: "#71717a", fontSize: 11.5, marginTop: 4, marginBottom: 16 },
+  searchBarRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  searchBarWrap: {
+    flex: 1, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#f4f4f5",
+    borderWidth: 1, borderColor: "#e4e4e7", borderRadius: 14, paddingHorizontal: 14, height: 46,
   },
-  userPhone: {
-    color: "#a1a1aa",
-    fontSize: 11,
-    fontFamily: "monospace",
+  searchInput: { flex: 1, color: "#18181b", fontSize: 13 },
+  filterButton: { width: 46, height: 46, borderRadius: 14, backgroundColor: "#18181b", alignItems: "center", justifyContent: "center" },
+  filterBadge: {
+    position: "absolute", top: -4, right: -4, minWidth: 17, height: 17, paddingHorizontal: 3,
+    borderRadius: 9, backgroundColor: "#fff", alignItems: "center", justifyContent: "center",
   },
-  headerActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
+  filterBadgeText: { color: "#18181b", fontSize: 10, fontWeight: "900" },
+  activeChipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
+  activeChip: {
+    flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#f4f4f5", borderWidth: 1,
+    borderColor: "#e4e4e7", paddingVertical: 5, paddingHorizontal: 10, borderRadius: 20, maxWidth: 200,
   },
-  btnLogout: {
-    backgroundColor: "#18181b",
-    borderWidth: 1,
-    borderColor: "#27272a",
-    padding: 8,
-    borderRadius: 10,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 120,
-  },
+  activeChipText: { color: "#18181b", fontSize: 10.5, fontWeight: "700", flexShrink: 1 },
 
   // SECTION HEADERS
-  sectionHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "900",
-  },
-  sectionSubtitle: {
-    color: "#a1a1aa",
-    fontSize: 11,
-    marginTop: 2,
-  },
+  sectionHeaderRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
+  sectionTitle: { color: "#18181b", fontSize: 16, fontWeight: "900" },
+  resultCountText: { color: "#71717a", fontSize: 11, fontWeight: "700" },
 
-  // BENGKEL "STORE CARD" LIST (E-COMMERCE STYLE)
-  bengkelListContainer: {
-    marginBottom: 8,
+  // ===== DAFTAR BENGKEL (LIST VERTIKAL) =====
+  bengkelVerticalList: { gap: 10 },
+  bengkelRowCard: {
+    flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "rgba(255, 255, 255, 0.92)",
+    borderWidth: 1, borderColor: "#e4e4e7", borderRadius: 16, padding: 12,
   },
-  bengkelListContent: {
-    flexDirection: "row",
-    gap: 12,
-    paddingRight: 8,
+  bengkelRowIconWrap: {
+    width: 46, height: 46, borderRadius: 13, backgroundColor: "#f4f4f5", borderWidth: 1,
+    borderColor: "#e4e4e7", alignItems: "center", justifyContent: "center",
   },
-  bengkelCard: {
-    width: 190,
-    backgroundColor: "rgba(9, 9, 11, 0.85)",
-    borderWidth: 1,
-    borderColor: "#18181b",
-    borderRadius: 18,
-    overflow: "hidden",
-  },
-  bengkelCardBanner: {
-    height: 60,
-    backgroundColor: "#18181b",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  bengkelCardIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: "rgba(220, 38, 38, 0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(220, 38, 38, 0.3)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  bengkelCardBody: {
-    padding: 12,
-    gap: 6,
-  },
-  bengkelCardName: {
-    color: "#fff",
-    fontSize: 13,
-    fontWeight: "900",
-  },
-  bengkelCardRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  bengkelCardRowText: {
-    color: "#a1a1aa",
-    fontSize: 10.5,
-    flex: 1,
-  },
-  bengkelCardFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 6,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: "#18181b",
-  },
-  bengkelCardCta: {
-    color: "#dc2626",
-    fontSize: 11,
-    fontWeight: "800",
-  },
+  bengkelRowBody: { flex: 1, gap: 4 },
+  bengkelRowName: { color: "#18181b", fontSize: 13.5, fontWeight: "900" },
+  bengkelRowMetaLine: { flexDirection: "row", alignItems: "center", gap: 5 },
+  bengkelRowMetaText: { color: "#71717a", fontSize: 10.5, flex: 1 },
   bengkelLoadingBox: {
-    paddingVertical: 24,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(9, 9, 11, 0.85)",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#18181b",
+    paddingVertical: 24, alignItems: "center", justifyContent: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.92)", borderRadius: 16, borderWidth: 1, borderColor: "#e4e4e7",
   },
   bengkelEmptyBox: {
-    paddingVertical: 24,
-    paddingHorizontal: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(9, 9, 11, 0.85)",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#18181b",
-    gap: 8,
+    paddingVertical: 24, paddingHorizontal: 16, alignItems: "center", justifyContent: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.92)", borderRadius: 16, borderWidth: 1, borderColor: "#e4e4e7", gap: 8,
   },
-  bengkelEmptyText: {
-    color: "#a1a1aa",
-    fontSize: 11,
-    textAlign: "center",
+  bengkelEmptyText: { color: "#71717a", fontSize: 11, textAlign: "center" },
+  clearAllBtn: {
+    flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4, paddingVertical: 6,
+    paddingHorizontal: 12, borderRadius: 20, borderWidth: 1, borderColor: "#d4d4d8",
   },
+  clearAllBtnText: { color: "#18181b", fontSize: 10.5, fontWeight: "800" },
 
-  // MODAL OVERLAY (dipakai modal bengkel & modal konfirmasi)
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.8)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20,
-  },
+  // MODAL OVERLAY
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center", padding: 20 },
 
-  // MODAL: DETAIL BENGKEL + LAYANAN
+  // ===== MODAL FILTER BENGKEL =====
+  filterModalContent: {
+    width: "100%", backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#e4e4e7",
+    borderRadius: 20, padding: 18, gap: 4,
+  },
+  filterModalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
+  filterModalTitle: { color: "#18181b", fontSize: 15, fontWeight: "900" },
+  filterGroupLabel: { color: "#3f3f46", fontSize: 11, fontWeight: "800", marginTop: 12, marginBottom: 8 },
+  filterInputWrap: {
+    flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#f4f4f5", borderWidth: 1,
+    borderColor: "#e4e4e7", borderRadius: 12, paddingHorizontal: 12, height: 44,
+  },
+  filterInput: { flex: 1, color: "#18181b", fontSize: 12.5 },
+  sortOptionList: { gap: 8 },
+  sortOptionRow: {
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#f4f4f5",
+    borderWidth: 1, borderColor: "#e4e4e7", borderRadius: 12, paddingVertical: 11, paddingHorizontal: 12,
+  },
+  sortOptionLabelRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  sortOptionText: { color: "#18181b", fontSize: 12.5, fontWeight: "700" },
+  radioOuter: {
+    width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: "#d4d4d8",
+    alignItems: "center", justifyContent: "center",
+  },
+  radioOuterActive: { backgroundColor: "#18181b", borderColor: "#18181b" },
+  filterModalActions: { flexDirection: "row", gap: 10, marginTop: 18 },
+
+  // ===== MODAL: DETAIL BENGKEL + LAYANAN =====
   bengkelModalContent: {
-    width: "100%",
-    maxHeight: "75%",
-    backgroundColor: "#09090b",
-    borderWidth: 1,
-    borderColor: "#27272a",
-    borderRadius: 20,
-    padding: 18,
-    gap: 12,
+    width: "100%", maxHeight: "82%", backgroundColor: "#FFFFFF", borderWidth: 1,
+    borderColor: "#e4e4e7", borderRadius: 20, padding: 18, gap: 10,
   },
-  bengkelModalHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-  },
-  bengkelModalHeaderInfo: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    flex: 1,
-  },
+  bengkelModalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
+  bengkelModalHeaderInfo: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1 },
   bengkelModalIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "rgba(220, 38, 38, 0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(220, 38, 38, 0.3)",
-    alignItems: "center",
-    justifyContent: "center",
+    width: 40, height: 40, borderRadius: 12, backgroundColor: "#f4f4f5", borderWidth: 1,
+    borderColor: "#e4e4e7", alignItems: "center", justifyContent: "center",
   },
-  bengkelModalTitle: {
-    color: "#fff",
-    fontSize: 15,
-    fontWeight: "900",
-  },
-  bengkelModalSubtitle: {
-    color: "#a1a1aa",
-    fontSize: 11,
-    marginTop: 2,
-  },
+  bengkelModalTitle: { color: "#18181b", fontSize: 15, fontWeight: "900" },
+  bengkelModalSubtitle: { color: "#71717a", fontSize: 11, marginTop: 2 },
   bengkelModalCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: "#18181b",
-    borderWidth: 1,
-    borderColor: "#27272a",
-    alignItems: "center",
-    justifyContent: "center",
+    width: 32, height: 32, borderRadius: 10, backgroundColor: "#f4f4f5", borderWidth: 1,
+    borderColor: "#e4e4e7", alignItems: "center", justifyContent: "center",
   },
   bengkelModalContactRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: "#18181b",
+    flexDirection: "row", alignItems: "center", gap: 6, paddingBottom: 10,
+    borderBottomWidth: 1, borderBottomColor: "#e4e4e7",
   },
-  bengkelModalContactText: {
-    color: "#a1a1aa",
-    fontSize: 11,
+  bengkelModalContactText: { color: "#71717a", fontSize: 11 },
+
+  // pencarian & filter layanan
+  serviceSearchWrap: {
+    flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#f4f4f5", borderWidth: 1,
+    borderColor: "#e4e4e7", borderRadius: 12, paddingHorizontal: 12, height: 42,
   },
-  bengkelModalSectionLabel: {
-    color: "#fff",
-    fontSize: 13,
-    fontWeight: "800",
+  serviceSearchInput: { flex: 1, color: "#18181b", fontSize: 12.5 },
+  priceChipRow: { flexGrow: 0 },
+  priceChip: {
+    borderWidth: 1, borderColor: "#e4e4e7", backgroundColor: "#f4f4f5",
+    borderRadius: 20, paddingVertical: 7, paddingHorizontal: 12,
   },
-  serviceScrollList: {
-    gap: 10,
-  },
+  priceChipActive: { backgroundColor: "#18181b", borderColor: "#18181b" },
+  priceChipText: { color: "#71717a", fontSize: 10.5, fontWeight: "700" },
+  priceChipTextActive: { color: "#fff" },
+  sortChip: { flexDirection: "row", alignItems: "center", gap: 5, borderColor: "#d4d4d8" },
+  sortChipText: { color: "#18181b", fontSize: 10.5, fontWeight: "800" },
+
+  bengkelModalSectionLabel: { color: "#18181b", fontSize: 13, fontWeight: "800", marginTop: 2 },
+  serviceScrollList: { gap: 10 },
   serviceListItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: "rgba(24, 24, 27, 0.6)",
-    borderWidth: 1,
-    borderColor: "#27272a",
-    borderRadius: 14,
-    padding: 12,
-    marginBottom: 10,
+    flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#f4f4f5", borderWidth: 1,
+    borderColor: "#e4e4e7", borderRadius: 14, padding: 12, marginBottom: 10,
   },
-  serviceListIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: "rgba(220, 38, 38, 0.12)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  serviceListName: {
-    color: "#fff",
-    fontSize: 12.5,
-    fontWeight: "800",
-  },
-  serviceListDescription: {
-    color: "#a1a1aa",
-    fontSize: 10.5,
-    marginTop: 2,
-  },
-  serviceListPrice: {
-    color: "#34d399",
-    fontSize: 12,
-    fontWeight: "900",
-    marginTop: 4,
-  },
-  serviceListBookBtn: {
-    backgroundColor: "#dc2626",
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-  },
-  serviceListBookBtnText: {
-    color: "#fff",
-    fontSize: 11,
-    fontWeight: "800",
-  },
+  serviceListIconWrap: { width: 36, height: 36, borderRadius: 10, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  serviceListName: { color: "#18181b", fontSize: 12.5, fontWeight: "800" },
+  serviceListDescription: { color: "#71717a", fontSize: 10.5, marginTop: 2 },
+  serviceListPrice: { color: "#18181b", fontSize: 12, fontWeight: "900", marginTop: 4 },
+  serviceListBookBtn: { backgroundColor: "#18181b", paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10 },
+  serviceListBookBtnText: { color: "#fff", fontSize: 11, fontWeight: "800" },
 
   // ===== MODAL KONFIRMASI LAYANAN =====
   confirmModalContent: {
-    width: "100%",
-    backgroundColor: "#09090b",
-    borderWidth: 1,
-    borderColor: "#27272a",
-    borderRadius: 20,
-    padding: 18,
-    gap: 14,
+    width: "100%", backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#e4e4e7",
+    borderRadius: 20, padding: 18, gap: 14,
   },
-  confirmModalHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
+  confirmModalHeader: { flexDirection: "row", alignItems: "center", gap: 10 },
   confirmModalIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: "rgba(220, 38, 38, 0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(220, 38, 38, 0.3)",
-    alignItems: "center",
-    justifyContent: "center",
+    width: 36, height: 36, borderRadius: 10, backgroundColor: "#f4f4f5", borderWidth: 1,
+    borderColor: "#e4e4e7", alignItems: "center", justifyContent: "center",
   },
-  confirmModalTitle: {
-    flex: 1,
-    color: "#fff",
-    fontSize: 14,
-    fontWeight: "900",
-  },
+  confirmModalTitle: { flex: 1, color: "#18181b", fontSize: 14, fontWeight: "900" },
   confirmModalCloseBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 9,
-    backgroundColor: "#18181b",
-    borderWidth: 1,
-    borderColor: "#27272a",
-    alignItems: "center",
-    justifyContent: "center",
+    width: 30, height: 30, borderRadius: 9, backgroundColor: "#f4f4f5", borderWidth: 1,
+    borderColor: "#e4e4e7", alignItems: "center", justifyContent: "center",
   },
-  confirmModalDesc: {
-    color: "#a1a1aa",
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  confirmDetailBox: {
-    backgroundColor: "rgba(24, 24, 27, 0.6)",
-    borderWidth: 1,
-    borderColor: "#27272a",
-    borderRadius: 14,
-    padding: 14,
-  },
-  confirmDetailRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 6,
-  },
-  confirmDetailRowBorder: {
-    borderTopWidth: 1,
-    borderTopColor: "rgba(39, 39, 42, 0.6)",
-    marginTop: 4,
-  },
-  confirmDetailLabelRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  confirmDetailLabel: {
-    color: "#71717a",
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  confirmDetailValue: {
-    color: "#fff",
-    fontSize: 11,
-    fontWeight: "700",
-    flexShrink: 1,
-    textAlign: "right",
-    marginLeft: 12,
-  },
-  confirmDetailValuePrice: {
-    color: "#34d399",
-    fontSize: 13,
-    fontWeight: "900",
-  },
-  confirmModalActions: {
-    flexDirection: "row",
-    gap: 10,
-  },
+  confirmModalDesc: { color: "#71717a", fontSize: 12, lineHeight: 18 },
+  confirmDetailBox: { backgroundColor: "#f4f4f5", borderWidth: 1, borderColor: "#e4e4e7", borderRadius: 14, padding: 14 },
+  confirmDetailRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 6 },
+  confirmDetailRowBorder: { borderTopWidth: 1, borderTopColor: "#e4e4e7", marginTop: 4 },
+  confirmDetailLabelRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  confirmDetailLabel: { color: "#71717a", fontSize: 11, fontWeight: "700" },
+  confirmDetailValue: { color: "#18181b", fontSize: 11, fontWeight: "700", flexShrink: 1, textAlign: "right", marginLeft: 12 },
+  confirmDetailValuePrice: { color: "#18181b", fontSize: 13, fontWeight: "900" },
+  confirmModalActions: { flexDirection: "row", gap: 10 },
   confirmModalCancelBtn: {
-    flex: 1,
-    paddingVertical: 13,
-    borderRadius: 12,
-    backgroundColor: "#18181b",
-    borderWidth: 1,
-    borderColor: "#27272a",
-    alignItems: "center",
+    flex: 1, paddingVertical: 13, borderRadius: 12, backgroundColor: "#FFFFFF",
+    borderWidth: 1, borderColor: "#d4d4d8", alignItems: "center",
   },
-  confirmModalCancelText: {
-    color: "#a1a1aa",
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  confirmModalOkBtn: {
-    flex: 1,
-    paddingVertical: 13,
-    borderRadius: 12,
-    backgroundColor: "#dc2626",
-    alignItems: "center",
-  },
-  confirmModalOkText: {
-    color: "#fff",
-    fontSize: 13,
-    fontWeight: "800",
-  },
+  confirmModalCancelText: { color: "#18181b", fontSize: 13, fontWeight: "700" },
+  confirmModalOkBtn: { flex: 1, paddingVertical: 13, borderRadius: 12, backgroundColor: "#18181b", alignItems: "center" },
+  confirmModalOkText: { color: "#fff", fontSize: 13, fontWeight: "800" },
 });

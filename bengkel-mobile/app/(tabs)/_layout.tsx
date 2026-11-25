@@ -37,6 +37,8 @@ export default function TabLayout() {
       <Tabs.Screen name="dashboard" options={{ href: null }} />
       <Tabs.Screen name="booking" options={{ href: null }} />
       <Tabs.Screen name="RiwayatService" options={{ href: null }} />
+      <Tabs.Screen name="profile" options={{ href: null }} />
+      <Tabs.Screen name="ForgotPassword" options={{ href: null }} />
     </Tabs>
   );
 }

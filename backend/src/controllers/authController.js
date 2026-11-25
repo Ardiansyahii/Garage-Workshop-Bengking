@@ -12,6 +12,7 @@ const {
 } = require("../utils/helpers");
 
 const otpStore = new Map();
+const passwordResetStore = new Map();
 const OTP_TTL_MS = 5 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
 const OTP_LOCKOUT_MS = 15 * 60 * 1000;
@@ -244,6 +245,112 @@ exports.login = async (req, res, next) => {
         role: user.role,
         bengkel_id: user.bengkel_id,
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ==========================================
+// 4. FUNGSI LUPA & RESET PASSWORD
+// ==========================================
+exports.requestPasswordResetOtp = async (req, res, next) => {
+  try {
+    const normalizedWhatsapp = getNormalizedWhatsapp(req.body.whatsapp);
+
+    if (!normalizedWhatsapp) {
+      return res.status(400).json({
+        success: false,
+        message: "Nomor WhatsApp wajib diisi dengan benar.",
+      });
+    }
+
+    const [users] = await db.query(
+      "SELECT id FROM users WHERE whatsapp = ? OR whatsapp = ?",
+      [req.body.whatsapp, normalizedWhatsapp],
+    );
+
+    if (users.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Nomor WhatsApp tidak terdaftar.",
+      });
+    }
+
+    const otp = generateOtp();
+    passwordResetStore.set(normalizedWhatsapp, {
+      otp,
+      expiresAt: Date.now() + OTP_TTL_MS,
+    });
+
+    const sendResult = await sendWhatsAppNotification(
+      normalizedWhatsapp,
+      `Kode OTP untuk reset password Apex Garage adalah *${otp}*.\n\nKode ini berlaku selama 5 menit.`,
+    );
+
+    if (!sendResult?.success) {
+      passwordResetStore.delete(normalizedWhatsapp);
+      return res.status(500).json({
+        success: false,
+        message: "Gagal mengirim OTP ke WhatsApp. Silakan coba lagi.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Kode OTP reset password berhasil dikirim ke WhatsApp Anda.",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.resetPassword = async (req, res, next) => {
+  try {
+    const normalizedWhatsapp = getNormalizedWhatsapp(req.body.whatsapp);
+    const { otp, password } = req.body;
+    const pendingReset = passwordResetStore.get(normalizedWhatsapp);
+
+    if (!normalizedWhatsapp || !otp || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "WhatsApp, OTP, dan password baru wajib diisi.",
+      });
+    }
+
+    const passwordCheck = validatePassword(password);
+    if (!passwordCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        message: passwordCheck.message,
+      });
+    }
+
+    if (!pendingReset || Date.now() > pendingReset.expiresAt) {
+      passwordResetStore.delete(normalizedWhatsapp);
+      return res.status(400).json({
+        success: false,
+        message: "Kode OTP sudah kedaluwarsa. Silakan minta kode baru.",
+      });
+    }
+
+    if (String(pendingReset.otp) !== String(otp).trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Kode OTP yang Anda masukkan salah.",
+      });
+    }
+
+    const hashedPassword = await hashPassword(password);
+    await db.query(
+      "UPDATE users SET password = ? WHERE whatsapp = ? OR whatsapp = ?",
+      [hashedPassword, req.body.whatsapp, normalizedWhatsapp],
+    );
+
+    passwordResetStore.delete(normalizedWhatsapp);
+    return res.status(200).json({
+      success: true,
+      message: "Password berhasil diubah. Silakan login kembali.",
     });
   } catch (error) {
     next(error);

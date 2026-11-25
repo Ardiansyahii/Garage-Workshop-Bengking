@@ -5,17 +5,17 @@ import {
   TextInput,
   TouchableOpacity,
   ScrollView,
-  ImageBackground,
-  Alert,
   ActivityIndicator,
   StyleSheet,
   StatusBar,
   KeyboardAvoidingView,
   Platform,
+  Animated,
   Dimensions,
   BackHandler,
 } from "react-native";
-import Animated from "react-native-reanimated";
+
+import Toast from "react-native-toast-message";
 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -30,17 +30,42 @@ import {
   Bell,
   ShieldCheck,
   Check,
+  Eye,
+  EyeOff,
 } from "lucide-react-native";
 
-import API_URL from "../../config/api";
-import { ROUTES } from "../../lib/api";
-
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
+// Lebar konten dibatasi agar tetap proporsional di web / tablet.
+// Di HP (layar < 440) nilainya sama dengan lebar layar seperti sebelumnya.
+const MAX_CONTENT_WIDTH = 440;
+const { width: WINDOW_WIDTH } = Dimensions.get("window");
+const SCREEN_WIDTH = Math.min(WINDOW_WIDTH, MAX_CONTENT_WIDTH);
 // Lebar ScrollView step form = lebar layar dikurangi padding kiri+kanan
-// phaseContainer (20+20). Ini HARUS sama dengan lebar aktual stepScroll
-// (marginHorizontal -22 pada stepScroll membatalkan padding formCard 22+22,
-// jadi lebarnya balik ke lebar phaseContainer, bukan SCREEN_WIDTH penuh).
+// phaseContainer (20+20). Harus sama dengan lebar aktual stepScroll.
 const FORM_PAGE_WIDTH = SCREEN_WIDTH - 40;
+
+const MIN_PASSWORD_LENGTH = 8; // samakan dengan backend (resetPassword minimal 8)
+import API_URL from "../../config/api";
+
+const ROUTES = {
+  home: "/",
+  login: "/Login",
+  verify: "/verify",
+};
+
+// ==========================================
+// HELPER TOAST
+// Semua notifikasi pakai Toast (Alert.alert sering tidak muncul di web)
+// ==========================================
+const showToast = (type, text1, text2, visibilityTime = 4000) => {
+  Toast.show({
+    type, // "success" | "error" | "info"
+    text1,
+    text2,
+    position: "top",
+    visibilityTime,
+    topOffset: Platform.OS === "ios" ? 60 : 40,
+  });
+};
 
 // ==========================================
 // KONTEN SLIDE ONBOARDING
@@ -96,12 +121,16 @@ export default function RegisterOnboardingScreen() {
   // ------- FORM STATE -------
   const [step, setStep] = useState(0);
   const stepScrollRef = useRef(null);
+  const whatsappInputRef = useRef(null);
   const [formData, setFormData] = useState({
     name: "",
     whatsapp: "",
     password: "",
   });
   const [isLoading, setIsLoading] = useState(false);
+  // State tambahan khusus UI (efek fokus input & tampil/sembunyi password)
+  const [focusedField, setFocusedField] = useState(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   // Fade-in animation awal
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -175,11 +204,11 @@ export default function RegisterOnboardingScreen() {
 
   const validateStep = (index) => {
     if (index === 0 && !formData.name.trim()) {
-      Alert.alert("Data Belum Lengkap", "Mohon isi nama lengkap kamu terlebih dahulu.");
+      showToast("error", "Data Belum Lengkap", "Mohon isi nama lengkap kamu terlebih dahulu.");
       return false;
     }
     if (index === 1 && !formData.whatsapp.trim()) {
-      Alert.alert("Data Belum Lengkap", "Mohon isi nomor WhatsApp aktif kamu.");
+      showToast("error", "Data Belum Lengkap", "Mohon isi nomor WhatsApp aktif kamu.");
       return false;
     }
     return true;
@@ -201,13 +230,12 @@ export default function RegisterOnboardingScreen() {
   };
 
   // ==========================================
-  // TOMBOL BACK UNIVERSAL (dipakai oleh panah di layar
-  // maupun tombol back hardware Android)
+  // TOMBOL BACK UNIVERSAL (panah di layar + hardware back Android)
   // ==========================================
   const handleBackPress = () => {
     if (phase === "register") {
       handleBackStep();
-      return true; // sudah ditangani, jangan keluar app / pop route
+      return true;
     }
 
     // phase === "onboarding"
@@ -217,13 +245,11 @@ export default function RegisterOnboardingScreen() {
     }
 
     // Sudah di slide paling awal -> keluar dari layar ini
-    router.replace(ROUTES.home);
+    router.push(ROUTES.home);
     return true;
   };
 
-  // Dengarkan tombol back fisik/gesture Android.
-  // Registrasi ulang setiap phase/slideIndex/step berubah agar
-  // closure selalu memakai state terbaru (hindari stale closure).
+  // Registrasi ulang setiap state berubah agar tidak stale closure.
   useEffect(() => {
     if (Platform.OS !== "android") return;
 
@@ -235,13 +261,20 @@ export default function RegisterOnboardingScreen() {
     return () => subscription.remove();
   }, [phase, slideIndex, step]);
 
+  // ==========================================
+  // REGISTER
+  // ==========================================
   const handleRegister = async () => {
-    if (!formData.name || !formData.whatsapp || !formData.password) {
-      Alert.alert("Data Belum Lengkap", "Mohon isi semua kolom terlebih dahulu.");
+    if (!formData.name.trim() || !formData.whatsapp.trim() || !formData.password) {
+      showToast("error", "Data Belum Lengkap", "Mohon isi semua kolom terlebih dahulu.");
       return;
     }
-    if (formData.password.length < 6) {
-      Alert.alert("Password Terlalu Pendek", "Password minimal 6 karakter.");
+    if (formData.password.length < MIN_PASSWORD_LENGTH) {
+      showToast(
+        "error",
+        "Password Terlalu Pendek",
+        `Password minimal ${MIN_PASSWORD_LENGTH} karakter.`
+      );
       return;
     }
 
@@ -252,37 +285,44 @@ export default function RegisterOnboardingScreen() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: formData.name,
-          phone: formData.whatsapp,
-          whatsapp: formData.whatsapp,
+          name: formData.name.trim(),
+          whatsapp: formData.whatsapp.trim(),
           password: formData.password,
         }),
       });
 
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
-        Alert.alert("Gagal Mendaftar", errorData.message || "Terjadi kesalahan pada sistem.");
-        return;
-      }
-
       const data = await res.json();
 
       if (res.ok && data.success) {
-        Alert.alert(
+        showToast(
+          "success",
           "Registrasi Berhasil!",
           data.message || "Kode OTP verifikasi telah dikirim ke nomor WhatsApp kamu."
         );
 
+        // Pakai nomor ter-normalisasi dari backend (62812...) agar cocok saat verifikasi OTP
         router.push({
           pathname: ROUTES.verify,
-          params: { whatsapp: formData.whatsapp },
+          params: { whatsapp: data.whatsapp || formData.whatsapp.trim() },
         });
+      } else if (res.status === 409 || data.code === "WHATSAPP_ALREADY_REGISTERED") {
+        // Nomor sudah terpakai -> toast + kembalikan user ke step WhatsApp
+        showToast(
+          "error",
+          "Nomor Sudah Terdaftar",
+          "Nomor HP ini sudah terdaftar. Silakan gunakan nomor lain atau masuk ke akun Anda.",
+          5000
+        );
+        goToStep(1);
+        // Fokuskan input WhatsApp setelah animasi pindah step selesai
+        setTimeout(() => whatsappInputRef.current?.focus(), 350);
       } else {
-        Alert.alert("Gagal Mendaftar", data.message || "Terjadi kesalahan pada sistem.");
+        showToast("error", "Gagal Mendaftar", data.message || "Terjadi kesalahan pada sistem.");
       }
     } catch (error) {
       console.error("Register Error:", error);
-      Alert.alert(
+      showToast(
+        "error",
         "Kesalahan Jaringan",
         "Gagal terhubung ke server. Pastikan backend berjalan di port 5000."
       );
@@ -296,14 +336,16 @@ export default function RegisterOnboardingScreen() {
   // ==========================================
   const renderOnboarding = () => (
     <View style={styles.phaseContainer}>
-      {/* TOMBOL LEWATI (tombol back sudah ada sebagai floating arrow) */}
       <View style={styles.onboardingTopBar}>
-        <TouchableOpacity style={styles.skipBtn} onPress={handleSkipOnboarding}>
+        <TouchableOpacity
+          style={styles.skipBtn}
+          activeOpacity={0.7}
+          onPress={handleSkipOnboarding}
+        >
           <Text style={styles.skipBtnText}>Lewati</Text>
         </TouchableOpacity>
       </View>
 
-      {/* LOGO */}
       <Animated.View
         style={[
           styles.logoRow,
@@ -313,12 +355,9 @@ export default function RegisterOnboardingScreen() {
         <View style={styles.logoIcon}>
           <Wrench size={22} color="#FFFFFF" />
         </View>
-        <Text style={styles.logoText}>
-          BENGKEL<Text style={{ color: "#dc2626" }}>KU</Text>
-        </Text>
+        <Text style={styles.logoText}>APEX GARAGE</Text>
       </Animated.View>
 
-      {/* SLIDE SWIPEABLE */}
       <ScrollView
         ref={slideScrollRef}
         horizontal
@@ -336,7 +375,7 @@ export default function RegisterOnboardingScreen() {
           return (
             <View key={slide.key} style={styles.slide}>
               <View style={styles.slideIconWrap}>
-                <SlideIcon size={44} color="#ef4444" />
+                <SlideIcon size={40} color="#18181b" />
               </View>
               <Text style={styles.slideTitle}>{slide.title}</Text>
               <Text style={styles.slideDescription}>{slide.description}</Text>
@@ -345,31 +384,29 @@ export default function RegisterOnboardingScreen() {
         })}
       </ScrollView>
 
-      {/* DOTS INDICATOR */}
       <View style={styles.dotsRow}>
         {ONBOARDING_SLIDES.map((slide, i) => (
           <TouchableOpacity key={slide.key} onPress={() => goToSlide(i)}>
-            <View
-              style={[styles.dot, i === slideIndex && styles.dotActive]}
-            />
+            <View style={[styles.dot, i === slideIndex && styles.dotActive]} />
           </TouchableOpacity>
         ))}
       </View>
 
-      {/* TOMBOL LANJUT */}
-      <TouchableOpacity style={styles.nextBtn} onPress={handleNextSlide}>
+      <TouchableOpacity
+        style={styles.nextBtn}
+        activeOpacity={0.85}
+        onPress={handleNextSlide}
+      >
         <Text style={styles.nextBtnText}>
-          {slideIndex === ONBOARDING_SLIDES.length - 1
-            ? "Mulai Sekarang"
-            : "Lanjut"}
+          {slideIndex === ONBOARDING_SLIDES.length - 1 ? "Mulai Sekarang" : "Lanjut"}
         </Text>
         <ArrowRight size={16} color="#FFFFFF" />
       </TouchableOpacity>
 
       <View style={styles.loginRow}>
-        <Text style={styles.loginText}>Sudah punya akun? </Text>
+        <Text style={styles.loginText}>Already have an account? </Text>
         <TouchableOpacity onPress={() => router.push(ROUTES.login)}>
-          <Text style={styles.loginLink}>Masuk di sini</Text>
+          <Text style={styles.loginLink}>Login</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -415,10 +452,7 @@ export default function RegisterOnboardingScreen() {
                 )}
               </View>
               <Text
-                style={[
-                  styles.progressLabel,
-                  isActive && styles.progressLabelActive,
-                ]}
+                style={[styles.progressLabel, isActive && styles.progressLabelActive]}
               >
                 {s.label}
               </Text>
@@ -440,46 +474,59 @@ export default function RegisterOnboardingScreen() {
         <View style={styles.logoIcon}>
           <Wrench size={22} color="#FFFFFF" />
         </View>
-        <Text style={styles.logoText}>
-          BENGKEL<Text style={{ color: "#dc2626" }}>KU</Text>
-        </Text>
+        <Text style={styles.logoText}>APEX GARAGE</Text>
       </View>
 
       <View style={styles.formCard}>
-        <Text style={styles.formTitle}>Buat Akun Pelanggan</Text>
+        <Text style={styles.formTitle}>Create Account</Text>
         <Text style={styles.formSubtitle}>
-          Lengkapi identitas diri untuk mulai menggunakan layanan.
+          Buat akun baru Anda dan temukan pengalaman terbaik bersama kami.
         </Text>
 
         {renderProgress()}
 
-        {/* STEP CONTAINER (SCROLL DIKUNCI, DIGERAKKAN VIA TOMBOL) */}
         <ScrollView
           ref={stepScrollRef}
           horizontal
           pagingEnabled
           scrollEnabled={false}
           showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
           style={styles.stepScroll}
         >
           {/* STEP 1: NAMA */}
           <View style={styles.stepPage}>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>NAMA LENGKAP</Text>
-              <View style={styles.inputWrapper}>
-                <User size={16} color="#71717a" style={styles.inputIcon} />
+              <Text style={styles.inputLabel}>Nama lengkap</Text>
+              <View
+                style={[
+                  styles.inputWrapper,
+                  focusedField === "name" && styles.inputWrapperFocused,
+                ]}
+              >
+                <User
+                  size={18}
+                  color={focusedField === "name" ? "#18181b" : "#a1a1aa"}
+                  style={styles.inputIcon}
+                />
                 <TextInput
                   style={styles.input}
                   placeholder="Cth: Ardi Pratama"
-                  placeholderTextColor="#52525b"
+                  placeholderTextColor="#a1a1aa"
                   value={formData.name}
                   onChangeText={(v) => handleChange("name", v)}
                   autoFocus={phase === "register" && step === 0}
+                  onFocus={() => setFocusedField("name")}
+                  onBlur={() => setFocusedField(null)}
                 />
               </View>
             </View>
 
-            <TouchableOpacity style={styles.submitBtn} onPress={handleNextStep}>
+            <TouchableOpacity
+              style={styles.submitBtn}
+              activeOpacity={0.85}
+              onPress={handleNextStep}
+            >
               <Text style={styles.submitBtnText}>Lanjut</Text>
               <ArrowRight size={16} color="#FFFFFF" />
             </TouchableOpacity>
@@ -488,16 +535,28 @@ export default function RegisterOnboardingScreen() {
           {/* STEP 2: WHATSAPP */}
           <View style={styles.stepPage}>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>NOMOR WHATSAPP AKTIF</Text>
-              <View style={styles.inputWrapper}>
-                <Phone size={16} color="#71717a" style={styles.inputIcon} />
+              <Text style={styles.inputLabel}>Nomor WhatsApp aktif</Text>
+              <View
+                style={[
+                  styles.inputWrapper,
+                  focusedField === "whatsapp" && styles.inputWrapperFocused,
+                ]}
+              >
+                <Phone
+                  size={18}
+                  color={focusedField === "whatsapp" ? "#18181b" : "#a1a1aa"}
+                  style={styles.inputIcon}
+                />
                 <TextInput
+                  ref={whatsappInputRef}
                   style={styles.input}
                   placeholder="Cth: 081234567890"
-                  placeholderTextColor="#52525b"
+                  placeholderTextColor="#a1a1aa"
                   keyboardType="phone-pad"
                   value={formData.whatsapp}
                   onChangeText={(v) => handleChange("whatsapp", v)}
+                  onFocus={() => setFocusedField("whatsapp")}
+                  onBlur={() => setFocusedField(null)}
                 />
               </View>
             </View>
@@ -505,12 +564,14 @@ export default function RegisterOnboardingScreen() {
             <View style={styles.stepButtonRow}>
               <TouchableOpacity
                 style={styles.secondaryBtn}
+                activeOpacity={0.7}
                 onPress={() => goToStep(0)}
               >
                 <Text style={styles.secondaryBtnText}>Kembali</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.submitBtn, { flex: 1 }]}
+                activeOpacity={0.85}
                 onPress={handleNextStep}
               >
                 <Text style={styles.submitBtnText}>Lanjut</Text>
@@ -522,23 +583,48 @@ export default function RegisterOnboardingScreen() {
           {/* STEP 3: PASSWORD */}
           <View style={styles.stepPage}>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>PASSWORD</Text>
-              <View style={styles.inputWrapper}>
-                <Lock size={16} color="#71717a" style={styles.inputIcon} />
+              <Text style={styles.inputLabel}>Password</Text>
+              <View
+                style={[
+                  styles.inputWrapper,
+                  focusedField === "password" && styles.inputWrapperFocused,
+                ]}
+              >
+                <Lock
+                  size={18}
+                  color={focusedField === "password" ? "#18181b" : "#a1a1aa"}
+                  style={styles.inputIcon}
+                />
                 <TextInput
                   style={styles.input}
-                  placeholder="Minimal 6 karakter"
-                  placeholderTextColor="#52525b"
-                  secureTextEntry
+                  placeholder={`Minimal ${MIN_PASSWORD_LENGTH} karakter`}
+                  placeholderTextColor="#a1a1aa"
+                  secureTextEntry={!showPassword}
                   value={formData.password}
                   onChangeText={(v) => handleChange("password", v)}
+                  onFocus={() => setFocusedField("password")}
+                  onBlur={() => setFocusedField(null)}
                 />
+                <TouchableOpacity
+                  onPress={() => setShowPassword((v) => !v)}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  accessibilityLabel={
+                    showPassword ? "Sembunyikan password" : "Tampilkan password"
+                  }
+                >
+                  {showPassword ? (
+                    <EyeOff size={18} color="#71717a" />
+                  ) : (
+                    <Eye size={18} color="#71717a" />
+                  )}
+                </TouchableOpacity>
               </View>
             </View>
 
             <View style={styles.stepButtonRow}>
               <TouchableOpacity
                 style={styles.secondaryBtn}
+                activeOpacity={0.7}
                 onPress={() => goToStep(1)}
               >
                 <Text style={styles.secondaryBtnText}>Kembali</Text>
@@ -549,6 +635,7 @@ export default function RegisterOnboardingScreen() {
                   { flex: 1 },
                   isLoading && styles.submitBtnDisabled,
                 ]}
+                activeOpacity={0.85}
                 onPress={handleRegister}
                 disabled={isLoading}
               >
@@ -558,7 +645,7 @@ export default function RegisterOnboardingScreen() {
                     <Text style={styles.submitBtnText}>Memproses...</Text>
                   </>
                 ) : (
-                  <Text style={styles.submitBtnText}>Daftar Sekarang</Text>
+                  <Text style={styles.submitBtnText}>Create Account</Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -566,35 +653,30 @@ export default function RegisterOnboardingScreen() {
         </ScrollView>
 
         <View style={styles.loginRow}>
-          <Text style={styles.loginText}>Sudah punya akun? </Text>
+          <Text style={styles.loginText}>Already have an account? </Text>
           <TouchableOpacity onPress={() => router.push(ROUTES.login)}>
-            <Text style={styles.loginLink}>Masuk di sini</Text>
+            <Text style={styles.loginLink}>Login</Text>
           </TouchableOpacity>
         </View>
       </View>
 
       <Text style={styles.footerText}>
-        © {new Date().getFullYear()} BENGKELKU. All rights reserved.
+        © {new Date().getFullYear()} APEX GARAGE. All rights reserved.
       </Text>
     </View>
   );
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#000000" />
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <ImageBackground
-          source={{ uri: "https://via.placeholder.com/800x1200" }}
-          style={styles.bg}
-          imageStyle={{ opacity: 0.25 }}
-        >
-          <View style={styles.overlay} />
-
+        <View style={styles.bg}>
           <ScrollView
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.scrollContent}
             scrollEnabled={phase === "register"}
           >
@@ -603,58 +685,83 @@ export default function RegisterOnboardingScreen() {
             </Animated.View>
           </ScrollView>
 
-          {/* FLOATING ARROW BACK — selalu tampil, aman dari notch/status bar
-              di semua device (iOS, Android, web) karena berada di dalam SafeAreaView */}
-          <TouchableOpacity
-            style={styles.floatingBackBtn}
-            onPress={handleBackPress}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <ArrowLeft size={20} color="#FFFFFF" />
-          </TouchableOpacity>
-        </ImageBackground>
+          {/* FLOATING ARROW BACK */}
+          <View style={styles.floatingBackWrap} pointerEvents="box-none">
+            <View style={styles.floatingBackInner} pointerEvents="box-none">
+              <TouchableOpacity
+                style={styles.floatingBackBtn}
+                activeOpacity={0.7}
+                onPress={handleBackPress}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <ArrowLeft size={20} color="#18181b" />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
       </KeyboardAvoidingView>
+
+      {/* WAJIB: komponen Toast harus dirender agar Toast.show() tampil.
+          Kalau <Toast /> sudah ada di app/_layout.js, HAPUS yang ini
+          supaya tidak muncul dobel. */}
+      <Toast />
     </SafeAreaView>
   );
 }
 
+const webNoOutline = Platform.select({
+  web: { outlineStyle: "none" },
+  default: {},
+});
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#000000",
+    backgroundColor: "#FFFFFF",
   },
   bg: {
     flex: 1,
+    backgroundColor: "#FFFFFF",
   },
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.7)",
-  },
+  // Konten dipusatkan & dibatasi lebarnya (selaras SCREEN_WIDTH di atas)
   scrollContent: {
     flexGrow: 1,
     paddingBottom: 40,
+    width: "100%",
+    maxWidth: MAX_CONTENT_WIDTH,
+    alignSelf: "center",
   },
   phaseContainer: {
     padding: 20,
   },
 
-  // FLOATING ARROW BACK (fixed, tidak ikut scroll, aman di semua device)
-  floatingBackBtn: {
+  // FLOATING ARROW BACK
+  floatingBackWrap: {
     position: "absolute",
     top: Platform.OS === "ios" ? 54 : 20,
-    left: 20,
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    zIndex: 50,
+  },
+  floatingBackInner: {
+    width: "100%",
+    maxWidth: MAX_CONTENT_WIDTH,
+    paddingHorizontal: 20,
+    alignItems: "flex-start",
+  },
+  floatingBackBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "rgba(24, 24, 27, 0.85)",
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: "#27272a",
+    borderColor: "#e4e4e7",
     justifyContent: "center",
     alignItems: "center",
-    zIndex: 50,
-    elevation: 6, // shadow Android
-    shadowColor: "#000", // shadow iOS
-    shadowOpacity: 0.3,
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
   },
@@ -672,33 +779,34 @@ const styles = StyleSheet.create({
   },
   skipBtnText: {
     color: "#71717a",
-    fontSize: 12,
-    fontWeight: "700",
+    fontSize: 13,
+    fontWeight: "600",
   },
   registerTopSpacer: {
-    height: 44, // ruang kosong biar konten tidak tertutup floating back button
+    height: 44,
   },
 
   // LOGO
   logoRow: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 10,
     marginBottom: 24,
   },
   logoIcon: {
     width: 40,
     height: 40,
-    borderRadius: 12,
-    backgroundColor: "#dc2626",
+    borderRadius: 20,
+    backgroundColor: "#18181b",
     justifyContent: "center",
     alignItems: "center",
   },
   logoText: {
-    color: "#FFFFFF",
-    fontWeight: "900",
-    fontSize: 20,
-    letterSpacing: 1,
+    color: "#18181b",
+    fontWeight: "800",
+    fontSize: 18,
+    letterSpacing: 1.5,
   },
 
   // SLIDES ONBOARDING
@@ -714,26 +822,26 @@ const styles = StyleSheet.create({
   slideIconWrap: {
     width: 88,
     height: 88,
-    borderRadius: 24,
-    backgroundColor: "rgba(9, 9, 11, 0.85)",
+    borderRadius: 44,
+    backgroundColor: "#f4f4f5",
     borderWidth: 1,
-    borderColor: "#27272a",
+    borderColor: "#e4e4e7",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 24,
   },
   slideTitle: {
-    color: "#FFFFFF",
-    fontSize: 22,
+    color: "#3f3f46",
+    fontSize: 24,
     fontWeight: "900",
     textAlign: "center",
-    lineHeight: 28,
+    lineHeight: 30,
     marginBottom: 12,
   },
   slideDescription: {
-    color: "#a1a1aa",
-    fontSize: 13,
-    lineHeight: 20,
+    color: "#71717a",
+    fontSize: 14,
+    lineHeight: 22,
     textAlign: "center",
     paddingHorizontal: 8,
   },
@@ -751,11 +859,11 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 999,
-    backgroundColor: "#3f3f46",
+    backgroundColor: "#e4e4e7",
   },
   dotActive: {
     width: 22,
-    backgroundColor: "#dc2626",
+    backgroundColor: "#18181b",
   },
 
   // NEXT BUTTON
@@ -764,30 +872,30 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#dc2626",
-    paddingVertical: 15,
-    borderRadius: 12,
+    backgroundColor: "#18181b",
+    height: 54,
+    borderRadius: 999,
   },
   nextBtnText: {
     color: "#FFFFFF",
-    fontWeight: "bold",
-    fontSize: 14,
+    fontWeight: "600",
+    fontSize: 15,
   },
 
-  // PROGRESS (FORM MULTI-STEP)
+  // PROGRESS
   progressWrap: {
-    marginBottom: 20,
+    marginBottom: 24,
   },
   progressBarTrack: {
     height: 4,
-    backgroundColor: "#27272a",
+    backgroundColor: "#e4e4e7",
     borderRadius: 999,
     overflow: "hidden",
     marginBottom: 14,
   },
   progressBarFill: {
     height: "100%",
-    backgroundColor: "#dc2626",
+    backgroundColor: "#18181b",
     borderRadius: 999,
   },
   progressStepsRow: {
@@ -800,25 +908,25 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   progressCircle: {
-    width: 24,
-    height: 24,
+    width: 26,
+    height: 26,
     borderRadius: 999,
-    backgroundColor: "#18181b",
+    backgroundColor: "#fff",
     borderWidth: 1,
-    borderColor: "#27272a",
+    borderColor: "#d4d4d8",
     justifyContent: "center",
     alignItems: "center",
   },
   progressCircleActive: {
-    backgroundColor: "#dc2626",
-    borderColor: "#dc2626",
+    backgroundColor: "#18181b",
+    borderColor: "#18181b",
   },
   progressCircleDone: {
-    backgroundColor: "#16a34a",
-    borderColor: "#16a34a",
+    backgroundColor: "#52525b",
+    borderColor: "#52525b",
   },
   progressCircleText: {
-    color: "#71717a",
+    color: "#a1a1aa",
     fontSize: 11,
     fontWeight: "700",
   },
@@ -826,74 +934,79 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
   },
   progressLabel: {
-    color: "#71717a",
-    fontSize: 10,
+    color: "#a1a1aa",
+    fontSize: 11,
     fontWeight: "600",
   },
   progressLabelActive: {
-    color: "#e4e4e7",
+    color: "#18181b",
   },
   progressCaption: {
-    color: "#52525b",
-    fontSize: 10,
+    color: "#a1a1aa",
+    fontSize: 11,
     textAlign: "center",
     marginTop: 10,
   },
 
-  // FORM CARD
+  // FORM (flat, tanpa card; lebar halaman = FORM_PAGE_WIDTH)
   formCard: {
-    backgroundColor: "rgba(9, 9, 11, 0.85)",
-    borderWidth: 1,
-    borderColor: "#27272a",
-    borderRadius: 24,
-    padding: 22,
+    backgroundColor: "transparent",
     overflow: "hidden",
   },
   formTitle: {
-    color: "#FFFFFF",
-    fontSize: 22,
+    color: "#3f3f46",
+    fontSize: 32,
     fontWeight: "900",
-    marginBottom: 4,
+    textAlign: "center",
+    marginBottom: 8,
   },
   formSubtitle: {
-    color: "#a1a1aa",
-    fontSize: 12,
-    marginBottom: 20,
+    color: "#71717a",
+    fontSize: 14,
+    lineHeight: 22,
+    textAlign: "center",
+    marginBottom: 28,
+    paddingHorizontal: 8,
   },
   stepScroll: {
-    marginHorizontal: -22,
+    marginHorizontal: 0,
   },
   stepPage: {
-    width: FORM_PAGE_WIDTH, // harus sama persis dengan lebar aktual stepScroll
-    paddingHorizontal: 22,
+    width: FORM_PAGE_WIDTH,
+    paddingHorizontal: 0,
   },
   inputGroup: {
     marginBottom: 20,
   },
   inputLabel: {
-    color: "#a1a1aa",
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1,
+    color: "#3f3f46",
+    fontSize: 13,
+    fontWeight: "600",
     marginBottom: 8,
   },
   inputWrapper: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(24, 24, 27, 0.6)",
-    borderWidth: 1,
-    borderColor: "#27272a",
-    borderRadius: 12,
-    paddingHorizontal: 14,
+    backgroundColor: "#f4f4f5",
+    borderWidth: 1.5,
+    borderColor: "transparent",
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    minHeight: 54,
+  },
+  inputWrapperFocused: {
+    backgroundColor: "#FFFFFF",
+    borderColor: "#18181b",
   },
   inputIcon: {
     marginRight: 10,
   },
   input: {
     flex: 1,
-    color: "#FFFFFF",
-    fontSize: 13,
+    color: "#18181b",
+    fontSize: 14,
     paddingVertical: 14,
+    ...webNoOutline,
   },
   stepButtonRow: {
     flexDirection: "row",
@@ -902,33 +1015,34 @@ const styles = StyleSheet.create({
   secondaryBtn: {
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#18181b",
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: "#27272a",
-    paddingHorizontal: 18,
-    borderRadius: 12,
+    borderColor: "#d4d4d8",
+    paddingHorizontal: 22,
+    height: 54,
+    borderRadius: 999,
   },
   secondaryBtnText: {
-    color: "#a1a1aa",
-    fontWeight: "700",
-    fontSize: 13,
+    color: "#18181b",
+    fontWeight: "600",
+    fontSize: 14,
   },
   submitBtn: {
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#dc2626",
-    paddingVertical: 15,
-    borderRadius: 12,
+    backgroundColor: "#18181b",
+    height: 54,
+    borderRadius: 999,
   },
   submitBtnDisabled: {
-    backgroundColor: "#27272a",
+    backgroundColor: "#a1a1aa",
   },
   submitBtnText: {
     color: "#FFFFFF",
-    fontWeight: "bold",
-    fontSize: 14,
+    fontWeight: "600",
+    fontSize: 15,
   },
 
   // LOGIN / FOOTER
@@ -936,23 +1050,23 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    marginTop: 22,
-    paddingTop: 18,
+    marginTop: 24,
+    paddingTop: 20,
     borderTopWidth: 1,
-    borderTopColor: "#27272a",
+    borderTopColor: "#f4f4f5",
   },
   loginText: {
-    color: "#a1a1aa",
-    fontSize: 12,
+    color: "#71717a",
+    fontSize: 13,
   },
   loginLink: {
-    color: "#ef4444",
-    fontWeight: "bold",
-    fontSize: 12,
+    color: "#18181b",
+    fontWeight: "700",
+    fontSize: 13,
     textDecorationLine: "underline",
   },
   footerText: {
-    color: "#52525b",
+    color: "#a1a1aa",
     fontSize: 10,
     textAlign: "center",
     marginTop: 24,

@@ -35,6 +35,7 @@ export function proxy(request) {
     (path.startsWith("/admin") ||
       path.startsWith("/superadmin") ||
       path.startsWith("/dashboard") ||
+      path.startsWith("/profile") ||
       path.startsWith("/pelanggan"))
   ) {
     const response = NextResponse.redirect(new URL("/login", request.url));
@@ -79,6 +80,7 @@ export const config = {
     "/superadmin/:path*",
     "/admin/:path*",
     "/dashboard/:path*",
+    "/profile/:path*",
     "/pelanggan/:path*",
   ],
 };

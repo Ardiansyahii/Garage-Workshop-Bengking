@@ -50,7 +50,7 @@ const benefits = [
     description:
       "Tingkatkan visibilitas bengkel Anda ke ribuan pengguna platform kami di seluruh area sekitar Anda.",
     tag: "Growth & Revenue",
-    gradient: "from-red-600/20 via-zinc-900 to-zinc-950",
+    gradient: "from-white via-white to-zinc-50",
   },
   {
     icon: ShieldCheck,
@@ -58,7 +58,7 @@ const benefits = [
     description:
       "Atur layanan, harga, dan jadwal operasional bengkel sepenuhnya di bawah kendali penuh Anda sendiri.",
     tag: "Full Control",
-    gradient: "from-red-600/15 via-zinc-900 to-zinc-950",
+    gradient: "from-white via-white to-zinc-50",
   },
   {
     icon: Smartphone,
@@ -66,7 +66,7 @@ const benefits = [
     description:
       "Sistem notifikasi otomatis via WhatsApp dan dashboard modern yang mudah diakses dari perangkat manapun.",
     tag: "Automation",
-    gradient: "from-red-600/10 via-zinc-900 to-zinc-950",
+    gradient: "from-white via-white to-zinc-50",
   },
 ];
 
@@ -178,9 +178,9 @@ export default function RegisterMitra() {
           icon: "success",
           title: "Pengajuan Terkirim!",
           text: "Data bengkel Anda telah masuk ke sistem kami. Silakan tunggu proses verifikasi oleh tim Superadmin.",
-          background: "#09090b",
-          color: "#f4f4f5",
-          confirmButtonColor: "#dc2626",
+          background: "#ffffff",
+          color: "#171717",
+          confirmButtonColor: "#171717",
         }).then(() => {
           window.location.href = "/";
         });
@@ -189,9 +189,9 @@ export default function RegisterMitra() {
           icon: "error",
           title: "Pendaftaran Gagal",
           text: data.message,
-          background: "#09090b",
-          color: "#f4f4f5",
-          confirmButtonColor: "#dc2626",
+          background: "#ffffff",
+          color: "#171717",
+          confirmButtonColor: "#171717",
         });
       }
     } catch (error) {
@@ -199,9 +199,9 @@ export default function RegisterMitra() {
         icon: "error",
         title: "Kesalahan Jaringan",
         text: "Gagal terhubung ke server. Pastikan backend sudah menyala.",
-        background: "#09090b",
-        color: "#f4f4f5",
-        confirmButtonColor: "#dc2626",
+        background: "#ffffff",
+        color: "#171717",
+        confirmButtonColor: "#171717",
       });
     } finally {
       setIsLoading(false);
@@ -223,24 +223,24 @@ export default function RegisterMitra() {
   };
 
   return (
-    <main className="min-h-screen bg-[#070709] text-zinc-100 font-sans selection:bg-red-600 selection:text-white antialiased overflow-x-hidden">
+    <main className="min-h-screen bg-[#FAFAFA] text-zinc-900 font-sans selection:bg-zinc-900 selection:text-white antialiased overflow-x-hidden">
       {/* NAVBAR */}
-      <nav className="fixed top-0 left-0 w-full z-50 bg-[#070709]/80 backdrop-blur-xl border-b border-zinc-800/60">
+      <nav className="fixed top-0 left-0 w-full z-50 bg-white/80 backdrop-blur-xl border-b border-zinc-200">
         <div className="max-w-7xl mx-auto px-6 h-20 flex justify-between items-center">
           <Link
             href="/"
-            className="group inline-flex items-center gap-2 text-zinc-400 hover:text-white transition-colors text-sm font-semibold"
+            className="group inline-flex items-center gap-2 text-zinc-600 hover:text-zinc-900 transition-colors text-sm font-semibold"
           >
             <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
             <span>Kembali ke Beranda</span>
           </Link>
 
           <div className="text-base font-black tracking-wider flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-red-600 to-red-800 flex items-center justify-center shadow-lg shadow-red-600/30 ring-1 ring-white/10">
+            <div className="w-9 h-9 rounded-xl bg-zinc-900 flex items-center justify-center shadow-lg shadow-zinc-900/20 ring-1 ring-black/10">
               <Wrench className="w-4.5 h-4.5 text-white" />
             </div>
-            <span className="text-white font-extrabold tracking-tight text-lg">
-              BENGKEL<span className="text-red-600">KU</span>
+            <span className="text-zinc-900 font-extrabold tracking-tight text-lg">
+              APE<span className="text-zinc-500">X</span> GARAGE
             </span>
           </div>
         </div>
@@ -248,17 +248,17 @@ export default function RegisterMitra() {
 
       {/* 1. HERO SECTION */}
       <section className="relative pt-32 pb-16 px-6 max-w-7xl mx-auto">
-        <div className="relative bg-zinc-950 border border-zinc-800/80 rounded-3xl overflow-hidden min-h-[520px] flex items-center shadow-2xl">
+        <div className="relative bg-zinc-900 border border-zinc-800 rounded-3xl overflow-hidden min-h-[520px] flex items-center shadow-2xl">
           {/* Parallax Image & Gradient Overlays */}
           <div className="absolute inset-0 z-0 overflow-hidden">
             <img
               ref={heroImageRef}
               src="/banner-bg.png"
               alt="Garage Background"
-              className="w-full h-[125%] object-cover filter brightness-[0.35] contrast-125"
+              className="w-full h-[125%] object-cover filter grayscale brightness-[0.35] contrast-125"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#070709] via-[#070709]/80 to-transparent" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#070709] via-transparent to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#171717] via-[#171717]/80 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#171717] via-transparent to-transparent" />
           </div>
 
           {/* Hero Content dengan Framer Motion */}
@@ -268,20 +268,20 @@ export default function RegisterMitra() {
             transition={{ duration: 0.8, ease: "easeOut" }}
             className="relative z-10 max-w-2xl p-8 md:p-16 space-y-6"
           >
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-red-950/80 border border-red-500/30 text-red-400 text-xs font-bold uppercase tracking-wider backdrop-blur-md shadow-inner">
-              <Sparkles className="w-3.5 h-3.5 text-red-500" />
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/20 text-white text-xs font-bold uppercase tracking-wider backdrop-blur-md shadow-inner">
+              <Sparkles className="w-3.5 h-3.5 text-white" />
               <span>Program Kemitraan Digital</span>
             </div>
 
             <h1 className="text-3xl md:text-5xl lg:text-6xl font-black tracking-tight leading-[1.15] text-white">
               Tingkatkan Omset & Kelola Antrean{" "}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-red-600 to-orange-500">
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-zinc-300 via-white to-zinc-400">
                 Secara Digital.
               </span>
             </h1>
 
-            <p className="text-zinc-400 text-sm md:text-base leading-relaxed max-w-lg">
-              Bergabunglah menjadi mitra BengkelKu. Pelanggan dapat menemukan
+            <p className="text-zinc-300 text-sm md:text-base leading-relaxed max-w-lg">
+              Bergabunglah menjadi mitra APEX GARAGE. Pelanggan dapat menemukan
               bengkel Anda dengan mudah, reservasi online, dan memantau status
               servis secara realtime.
             </p>
@@ -291,7 +291,7 @@ export default function RegisterMitra() {
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={scrollToForm}
-                className="bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white font-bold px-8 py-4 rounded-xl transition shadow-xl shadow-red-600/30 text-sm flex items-center gap-3"
+                className="bg-white hover:bg-zinc-200 text-zinc-900 font-bold px-8 py-4 rounded-xl transition shadow-xl shadow-black/30 text-sm flex items-center gap-3"
               >
                 <span>Daftar Jadi Mitra Sekarang</span>
                 <ArrowRight className="w-4 h-4" />
@@ -304,13 +304,13 @@ export default function RegisterMitra() {
       {/* 2. MANFAAT SECTION (OVERLAPPING / STACKED CARDS) */}
       <section className="py-20 px-6 max-w-5xl mx-auto">
         <div className="text-center mb-16 space-y-3">
-          <p className="text-xs font-bold text-red-500 tracking-widest uppercase">
+          <p className="text-xs font-bold text-zinc-500 tracking-widest uppercase">
             Fitur Utama
           </p>
-          <h2 className="text-3xl md:text-4xl font-black text-white tracking-tight">
+          <h2 className="text-3xl md:text-4xl font-black text-zinc-900 tracking-tight">
             Keuntungan Menjadi Mitra
           </h2>
-          <div className="w-12 h-1 bg-gradient-to-r from-red-600 to-amber-500 mx-auto rounded-full" />
+          <div className="w-12 h-1 bg-zinc-900 mx-auto rounded-full" />
         </div>
 
         {/* Container Stacking Cards */}
@@ -320,20 +320,20 @@ export default function RegisterMitra() {
             return (
               <div
                 key={index}
-                className={`benefit-card sticky top-28 bg-gradient-to-br ${item.gradient} border border-zinc-800 p-8 md:p-10 rounded-3xl shadow-2xl backdrop-blur-2xl transition-all`}
+                className={`benefit-card sticky top-28 bg-gradient-to-br ${item.gradient} border border-zinc-200 p-8 md:p-10 rounded-3xl shadow-xl shadow-zinc-200/60 backdrop-blur-2xl transition-all`}
               >
                 <div className="flex flex-col md:flex-row items-start md:items-center gap-6">
-                  <div className="w-16 h-16 rounded-2xl bg-red-600/10 border border-red-500/20 flex items-center justify-center text-red-500 shrink-0 shadow-lg">
+                  <div className="w-16 h-16 rounded-2xl bg-zinc-100 border border-zinc-200 flex items-center justify-center text-zinc-900 shrink-0 shadow-sm">
                     <Icon className="w-8 h-8" />
                   </div>
                   <div className="space-y-2 flex-1">
-                    <span className="inline-block text-[10px] font-extrabold text-red-400 bg-red-950/80 border border-red-800/50 px-2.5 py-1 rounded-md tracking-wider uppercase">
+                    <span className="inline-block text-[10px] font-extrabold text-zinc-600 bg-zinc-100 border border-zinc-200 px-2.5 py-1 rounded-md tracking-wider uppercase">
                       {item.tag}
                     </span>
-                    <h3 className="font-bold text-xl text-white">
+                    <h3 className="font-bold text-xl text-zinc-900">
                       {item.title}
                     </h3>
-                    <p className="text-sm text-zinc-400 leading-relaxed">
+                    <p className="text-sm text-zinc-600 leading-relaxed">
                       {item.description}
                     </p>
                   </div>
@@ -347,18 +347,18 @@ export default function RegisterMitra() {
       {/* 3. FORM REGISTRASI SECTION */}
       <section
         id="form-section"
-        className="py-24 px-6 relative bg-zinc-950/60 border-t border-b border-zinc-800/80"
+        className="py-24 px-6 relative bg-white border-t border-b border-zinc-200"
       >
         <div className="max-w-4xl mx-auto relative z-10">
           <div className="text-center mb-12 space-y-3">
-            <h2 className="text-3xl md:text-4xl font-black text-white tracking-tight">
+            <h2 className="text-3xl md:text-4xl font-black text-zinc-900 tracking-tight">
               Formulir Pendaftaran
             </h2>
-            <p className="text-zinc-400 text-sm max-w-md mx-auto">
+            <p className="text-zinc-500 text-sm max-w-md mx-auto">
               Lengkapi data di bawah ini untuk memulai integrasi sistem bengkel
               Anda.
             </p>
-            <div className="w-12 h-1 bg-red-600 mx-auto rounded-full" />
+            <div className="w-12 h-1 bg-zinc-900 mx-auto rounded-full" />
           </div>
 
           <motion.div
@@ -366,52 +366,52 @@ export default function RegisterMitra() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6 }}
-            className="bg-black/80 border border-zinc-800 p-8 md:p-12 rounded-3xl shadow-2xl relative overflow-hidden backdrop-blur-xl"
+            className="bg-white border border-zinc-200 p-8 md:p-12 rounded-3xl shadow-xl shadow-zinc-200/60 relative overflow-hidden backdrop-blur-xl"
           >
             {/* Ambient Background Glow */}
-            <div className="absolute -top-20 -right-20 w-80 h-80 bg-red-600/10 rounded-full blur-[100px] pointer-events-none" />
+            <div className="absolute -top-20 -right-20 w-80 h-80 bg-zinc-200/50 rounded-full blur-[100px] pointer-events-none" />
 
             <form onSubmit={handleSubmit} className="space-y-6 relative z-10">
               {/* Data Pemilik */}
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-red-600" />
-                  <span className="text-xs font-bold text-zinc-300 tracking-wider uppercase">
+                  <div className="w-2 h-2 rounded-full bg-zinc-900" />
+                  <span className="text-xs font-bold text-zinc-700 tracking-wider uppercase">
                     Data Pemilik Bengkel
                   </span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
-                    <label className="block text-zinc-400 text-xs font-semibold mb-2">
+                    <label className="block text-zinc-700 text-xs font-semibold mb-2">
                       Nama Lengkap Pemilik
                     </label>
                     <div className="relative group">
-                      <User className="absolute left-3.5 top-3.5 w-4 h-4 text-zinc-500 group-focus-within:text-red-500 transition-colors" />
+                      <User className="absolute left-3.5 top-3.5 w-4 h-4 text-zinc-400 group-focus-within:text-zinc-900 transition-colors" />
                       <input
                         type="text"
                         name="owner_name"
                         required
                         value={formData.owner_name}
                         onChange={handleChange}
-                        className="w-full bg-zinc-950 border border-zinc-800 p-3.5 pl-10 rounded-xl text-sm text-white placeholder-zinc-600 outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 transition"
+                        className="w-full bg-white border border-zinc-200 p-3.5 pl-10 rounded-xl text-sm text-zinc-900 placeholder-zinc-400 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900/20 transition"
                         placeholder="Masukkan nama Anda"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-zinc-400 text-xs font-semibold mb-2">
+                    <label className="block text-zinc-700 text-xs font-semibold mb-2">
                       Nomor WhatsApp
                     </label>
                     <div className="relative group">
-                      <Phone className="absolute left-3.5 top-3.5 w-4 h-4 text-zinc-500 group-focus-within:text-red-500 transition-colors" />
+                      <Phone className="absolute left-3.5 top-3.5 w-4 h-4 text-zinc-400 group-focus-within:text-zinc-900 transition-colors" />
                       <input
                         type="text"
                         name="whatsapp"
                         required
                         value={formData.whatsapp}
                         onChange={handleChange}
-                        className="w-full bg-zinc-950 border border-zinc-800 p-3.5 pl-10 rounded-xl text-sm text-white placeholder-zinc-600 outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 transition"
+                        className="w-full bg-white border border-zinc-200 p-3.5 pl-10 rounded-xl text-sm text-zinc-900 placeholder-zinc-400 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900/20 transition"
                         placeholder="Cth: 08123456789"
                       />
                     </div>
@@ -422,43 +422,43 @@ export default function RegisterMitra() {
               {/* Data Bengkel */}
               <div className="space-y-4 pt-2">
                 <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-red-600" />
-                  <span className="text-xs font-bold text-zinc-300 tracking-wider uppercase">
+                  <div className="w-2 h-2 rounded-full bg-zinc-900" />
+                  <span className="text-xs font-bold text-zinc-700 tracking-wider uppercase">
                     Informasi Bengkel
                   </span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
-                    <label className="block text-zinc-400 text-xs font-semibold mb-2">
+                    <label className="block text-zinc-700 text-xs font-semibold mb-2">
                       Nama Bengkel
                     </label>
                     <div className="relative group">
-                      <Store className="absolute left-3.5 top-3.5 w-4 h-4 text-zinc-500 group-focus-within:text-red-500 transition-colors" />
+                      <Store className="absolute left-3.5 top-3.5 w-4 h-4 text-zinc-400 group-focus-within:text-zinc-900 transition-colors" />
                       <input
                         type="text"
                         name="bengkel_name"
                         required
                         value={formData.bengkel_name}
                         onChange={handleChange}
-                        className="w-full bg-zinc-950 border border-zinc-800 p-3.5 pl-10 rounded-xl text-sm text-white placeholder-zinc-600 outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 transition"
+                        className="w-full bg-white border border-zinc-200 p-3.5 pl-10 rounded-xl text-sm text-zinc-900 placeholder-zinc-400 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900/20 transition"
                         placeholder="Masukkan nama bengkel"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-zinc-400 text-xs font-semibold mb-2">
+                    <label className="block text-zinc-700 text-xs font-semibold mb-2">
                       Nomor Telepon Bengkel
                     </label>
                     <div className="relative group">
-                      <Phone className="absolute left-3.5 top-3.5 w-4 h-4 text-zinc-500 group-focus-within:text-red-500 transition-colors" />
+                      <Phone className="absolute left-3.5 top-3.5 w-4 h-4 text-zinc-400 group-focus-within:text-zinc-900 transition-colors" />
                       <input
                         type="text"
                         name="phone"
                         required
                         value={formData.phone}
                         onChange={handleChange}
-                        className="w-full bg-zinc-950 border border-zinc-800 p-3.5 pl-10 rounded-xl text-sm text-white placeholder-zinc-600 outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 transition"
+                        className="w-full bg-white border border-zinc-200 p-3.5 pl-10 rounded-xl text-sm text-zinc-900 placeholder-zinc-400 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900/20 transition"
                         placeholder="Cth: 021-123456"
                       />
                     </div>
@@ -468,18 +468,18 @@ export default function RegisterMitra() {
 
               {/* Alamat */}
               <div>
-                <label className="block text-zinc-400 text-xs font-semibold mb-2">
+                <label className="block text-zinc-700 text-xs font-semibold mb-2">
                   Alamat Bengkel
                 </label>
                 <div className="relative group">
-                  <MapPin className="absolute left-3.5 top-3.5 w-4 h-4 text-zinc-500 group-focus-within:text-red-500 transition-colors" />
+                  <MapPin className="absolute left-3.5 top-3.5 w-4 h-4 text-zinc-400 group-focus-within:text-zinc-900 transition-colors" />
                   <textarea
                     name="address"
                     required
                     rows="3"
                     value={formData.address}
                     onChange={handleChange}
-                    className="w-full bg-zinc-950 border border-zinc-800 p-3.5 pl-10 rounded-xl text-sm text-white placeholder-zinc-600 outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 transition"
+                    className="w-full bg-white border border-zinc-200 p-3.5 pl-10 rounded-xl text-sm text-zinc-900 placeholder-zinc-400 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900/20 transition"
                     placeholder="Tuliskan alamat lengkap bengkel..."
                   />
                 </div>
@@ -487,11 +487,11 @@ export default function RegisterMitra() {
 
               {/* Password */}
               <div>
-                <label className="block text-zinc-400 text-xs font-semibold mb-2">
+                <label className="block text-zinc-700 text-xs font-semibold mb-2">
                   Buat Password Login
                 </label>
                 <div className="relative group">
-                  <Lock className="absolute left-3.5 top-3.5 w-4 h-4 text-zinc-500 group-focus-within:text-red-500 transition-colors" />
+                  <Lock className="absolute left-3.5 top-3.5 w-4 h-4 text-zinc-400 group-focus-within:text-zinc-900 transition-colors" />
                   <input
                     type="password"
                     name="password"
@@ -499,7 +499,7 @@ export default function RegisterMitra() {
                     minLength="6"
                     value={formData.password}
                     onChange={handleChange}
-                    className="w-full bg-zinc-950 border border-zinc-800 p-3.5 pl-10 rounded-xl text-sm text-white placeholder-zinc-600 outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 transition"
+                    className="w-full bg-white border border-zinc-200 p-3.5 pl-10 rounded-xl text-sm text-zinc-900 placeholder-zinc-400 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900/20 transition"
                     placeholder="Minimal 6 karakter"
                   />
                 </div>
@@ -512,7 +512,7 @@ export default function RegisterMitra() {
                   whileTap={{ scale: 0.99 }}
                   type="submit"
                   disabled={isLoading}
-                  className="w-full bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 disabled:from-zinc-800 disabled:to-zinc-800 disabled:text-zinc-500 text-white font-bold py-4 rounded-xl transition shadow-xl shadow-red-600/20 flex items-center justify-center gap-2 text-sm"
+                  className="w-full bg-zinc-900 hover:bg-zinc-800 disabled:bg-zinc-200 disabled:text-zinc-500 text-white font-bold py-4 rounded-xl transition shadow-lg shadow-zinc-300/60 flex items-center justify-center gap-2 text-sm"
                 >
                   {isLoading ? (
                     <>
@@ -535,10 +535,10 @@ export default function RegisterMitra() {
       {/* 4. FAQ SECTION (SMOOTH ACCORDION) */}
       <section className="py-24 px-6 max-w-3xl mx-auto">
         <div className="text-center mb-12 space-y-3">
-          <h2 className="text-3xl md:text-4xl font-black text-white tracking-tight">
+          <h2 className="text-3xl md:text-4xl font-black text-zinc-900 tracking-tight">
             Pertanyaan Umum
           </h2>
-          <div className="w-12 h-1 bg-red-600 mx-auto rounded-full" />
+          <div className="w-12 h-1 bg-zinc-900 mx-auto rounded-full" />
         </div>
 
         <div className="space-y-4">
@@ -547,13 +547,13 @@ export default function RegisterMitra() {
             return (
               <div
                 key={index}
-                className="bg-zinc-950 border border-zinc-800/80 rounded-2xl overflow-hidden backdrop-blur-md"
+                className="bg-white border border-zinc-200 rounded-2xl overflow-hidden backdrop-blur-md shadow-sm"
               >
                 <button
                   onClick={() => setOpenFaq(isOpen ? null : index)}
-                  className="w-full flex items-center justify-between p-6 text-left hover:bg-zinc-900/50 transition-colors"
+                  className="w-full flex items-center justify-between p-6 text-left hover:bg-zinc-50 transition-colors"
                 >
-                  <span className="font-bold text-sm text-zinc-200">
+                  <span className="font-bold text-sm text-zinc-900">
                     {faq.question}
                   </span>
                   <motion.div
@@ -562,7 +562,7 @@ export default function RegisterMitra() {
                   >
                     <ChevronDown
                       className={`w-5 h-5 ${
-                        isOpen ? "text-red-500" : "text-zinc-500"
+                        isOpen ? "text-zinc-900" : "text-zinc-400"
                       }`}
                     />
                   </motion.div>
@@ -576,7 +576,7 @@ export default function RegisterMitra() {
                       exit={{ height: 0, opacity: 0 }}
                       transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
                     >
-                      <div className="px-6 pb-6 text-xs md:text-sm text-zinc-400 leading-relaxed border-t border-zinc-900 pt-4">
+                      <div className="px-6 pb-6 text-xs md:text-sm text-zinc-600 leading-relaxed border-t border-zinc-100 pt-4">
                         {faq.answer}
                       </div>
                     </motion.div>
@@ -589,25 +589,28 @@ export default function RegisterMitra() {
       </section>
 
       {/* FOOTER */}
-      <footer className="bg-zinc-950 border-t border-zinc-900 py-12 px-6 text-xs text-zinc-500">
+      <footer className="bg-white border-t border-zinc-200 py-12 px-6 text-xs text-zinc-500">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-6">
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-md bg-red-600/20 border border-red-500/30 flex items-center justify-center text-red-500">
+            <div className="w-6 h-6 rounded-md bg-zinc-100 border border-zinc-200 flex items-center justify-center text-zinc-900">
               <Wrench className="w-3 h-3" />
             </div>
             <span>
-              &copy; {new Date().getFullYear()} BengkelKu Platform. All rights
+              &copy; {new Date().getFullYear()} APEX GARAGE. All rights
               reserved.
             </span>
           </div>
 
           <div className="flex gap-6">
-            <Link href="/" className="hover:text-zinc-300 transition-colors">
+            <Link
+              href="/"
+              className="text-zinc-700 hover:text-zinc-900 transition-colors"
+            >
               Beranda
             </Link>
             <Link
               href="/login"
-              className="hover:text-zinc-300 transition-colors"
+              className="text-zinc-700 hover:text-zinc-900 transition-colors"
             >
               Login Mitra
             </Link>

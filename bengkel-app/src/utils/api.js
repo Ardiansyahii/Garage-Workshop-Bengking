@@ -5,8 +5,10 @@ export async function fetchWithAuth(endpoint, options = {}) {
 
   const headers = { ...(options.headers || {}) };
 
-  // Token sudah di httpOnly cookie — browser otomatis kirim
-  // Tidak perlu baca dari localStorage lagi
+  const token = localStorage.getItem("auth_token");
+  if (token && !headers.Authorization && !headers.authorization) {
+    headers.Authorization = `Bearer ${token}`;
+  }
 
   if (
     options.body !== undefined &&
@@ -41,6 +43,8 @@ export async function fetchWithAuth(endpoint, options = {}) {
     }
     document.cookie = "user_role=; path=/; max-age=0";
     localStorage.removeItem("user");
+    localStorage.removeItem("user_session");
+    localStorage.removeItem("auth_token");
     window.location.replace("/login");
     return null;
   }
