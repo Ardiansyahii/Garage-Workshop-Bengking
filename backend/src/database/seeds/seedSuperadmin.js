@@ -1,5 +1,5 @@
-const db = require("../../shared/config/db.js");
-const bcrypt = require("bcryptjs");
+import db from "../../shared/config/db.js";
+import bcrypt from "bcryptjs";
 
 async function createSuperadmin() {
   try {

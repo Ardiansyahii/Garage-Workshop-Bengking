@@ -1,7 +1,7 @@
-const express = require("express");
+import express from "express";
 const router = express.Router();
-const registerMitraController = require("./registerMitra.controller");
-const { verifyToken, authorizeRole } = require("../../shared/middlewares/auth");
+import * as registerMitraController from "./registerMitra.controller.js";
+import { verifyToken, authorizeRole } from "../../shared/middlewares/auth.js";
 
 // POST /api/register-mitra -> Publik (Calon mitra mengisi formulir pengajuan)
 router.post("/", registerMitraController.createMitraRequest);
@@ -30,4 +30,4 @@ router.post(
   registerMitraController.rejectMitraRequest,
 );
 
-module.exports = router;
+export default router;

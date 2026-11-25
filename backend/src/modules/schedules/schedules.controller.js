@@ -1,9 +1,9 @@
-const db = require("../../shared/config/db");
+import db from "../../shared/config/db.js";
 
 // ==========================================
 // 1. GET: Ambil Jadwal berdasarkan Bengkel ID
 // ==========================================
-exports.getSchedulesByBengkel = async (req, res, next) => {
+export const getSchedulesByBengkel = async (req, res, next) => {
   try {
     const { bengkel_id } = req.params;
     const [schedules] = await db.query(
@@ -19,7 +19,7 @@ exports.getSchedulesByBengkel = async (req, res, next) => {
 // ==========================================
 // 2. POST: Tambah Jadwal Operasional
 // ==========================================
-exports.createSchedule = async (req, res, next) => {
+export const createSchedule = async (req, res, next) => {
   try {
     const { bengkel_id, day_name, open_time, close_time, is_closed } = req.body;
 
@@ -74,7 +74,7 @@ exports.createSchedule = async (req, res, next) => {
 // ==========================================
 // 3. PUT: Update/Edit Jadwal
 // ==========================================
-exports.updateSchedule = async (req, res, next) => {
+export const updateSchedule = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { day_name, open_time, close_time, is_closed } = req.body;
@@ -106,7 +106,7 @@ exports.updateSchedule = async (req, res, next) => {
 // ==========================================
 // 4. DELETE: Hapus Jadwal
 // ==========================================
-exports.deleteSchedule = async (req, res, next) => {
+export const deleteSchedule = async (req, res, next) => {
   try {
     const { id } = req.params;
 

@@ -1,10 +1,10 @@
-const bcrypt = require("bcryptjs");
-const db = require("../../shared/config/db");
-const { hashPassword, validatePassword, generateOtp } = require("../../shared/utils/helpers");
-const {
+import bcrypt from "bcryptjs";
+import db from "../../shared/config/db.js";
+import { hashPassword, validatePassword, generateOtp } from "../../shared/utils/helpers.js";
+import {
   normalizeWhatsAppNumber,
   sendWhatsAppNotification,
-} = require("../../shared/utils/fonnte");
+} from "../../shared/utils/fonnte.js";
 
 const profileOtpStore = new Map();
 const PROFILE_OTP_TTL_MS = 5 * 60 * 1000;
@@ -12,7 +12,7 @@ const PROFILE_OTP_TTL_MS = 5 * 60 * 1000;
 // ==========================================
 // 1. GET: Ambil Semua Data Pelanggan (dengan Pagination)
 // ==========================================
-exports.getAllUsers = async (req, res, next) => {
+export const getAllUsers = async (req, res, next) => {
   try {
     const { page = 1, limit = 20, search } = req.query;
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -59,7 +59,7 @@ exports.getAllUsers = async (req, res, next) => {
 // ==========================================
 // 2. POST: Tambah Pelanggan Baru (Dari Web)
 // ==========================================
-exports.createUser = async (req, res, next) => {
+export const createUser = async (req, res, next) => {
   try {
     const { name, whatsapp, password } = req.body;
 
@@ -108,7 +108,7 @@ exports.createUser = async (req, res, next) => {
 // ==========================================
 // 3. DELETE: Hapus Pelanggan
 // ==========================================
-exports.deleteUser = async (req, res, next) => {
+export const deleteUser = async (req, res, next) => {
   try {
     const { id } = req.params;
 
@@ -140,7 +140,7 @@ exports.deleteUser = async (req, res, next) => {
 // 4. GET /api/users/profile
 // Ambil data user yang SEDANG LOGIN (dari req.user.id hasil verifyToken)
 // ==========================================
-exports.getProfile = async (req, res, next) => {
+export const getProfile = async (req, res, next) => {
   try {
     const userId = req.user.id;
 
@@ -162,7 +162,7 @@ exports.getProfile = async (req, res, next) => {
 // ==========================================
 // 5. POST /api/users/profile/request-update-otp
 // ==========================================
-exports.requestProfileUpdateOtp = async (req, res, next) => {
+export const requestProfileUpdateOtp = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const { name, password } = req.body;
@@ -226,7 +226,7 @@ exports.requestProfileUpdateOtp = async (req, res, next) => {
 // 6. PUT /api/users/profile
 // Simpan username dan/atau password setelah OTP benar.
 // ==========================================
-exports.updateProfile = async (req, res, next) => {
+export const updateProfile = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const { otp } = req.body;

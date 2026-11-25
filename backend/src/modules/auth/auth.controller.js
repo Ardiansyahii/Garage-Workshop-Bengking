@@ -1,15 +1,15 @@
-const bcrypt = require("bcryptjs");
-const db = require("../../shared/config/db");
-const {
+import bcrypt from "bcryptjs";
+import db from "../../shared/config/db.js";
+import {
   sendWhatsAppNotification,
   normalizeWhatsAppNumber,
-} = require("../../shared/utils/fonnte");
-const { signToken } = require("../../shared/middlewares/auth");
-const {
+} from "../../shared/utils/fonnte.js";
+import { signToken } from "../../shared/middlewares/auth.js";
+import {
   hashPassword,
   generateOtp,
   validatePassword,
-} = require("../../shared/utils/helpers");
+} from "../../shared/utils/helpers.js";
 
 const otpStore = new Map();
 const passwordResetStore = new Map();
@@ -26,7 +26,7 @@ const getNormalizedWhatsapp = (value) => {
 // ==========================================
 // 1. FUNGSI REGISTER
 // ==========================================
-exports.register = async (req, res, next) => {
+export const register = async (req, res, next) => {
   try {
     const { name, whatsapp, password } = req.body;
     const normalizedWhatsapp = getNormalizedWhatsapp(whatsapp);
@@ -97,7 +97,7 @@ exports.register = async (req, res, next) => {
 // ==========================================
 // 2. FUNGSI VERIFY OTP
 // ==========================================
-exports.verifyOtp = async (req, res, next) => {
+export const verifyOtp = async (req, res, next) => {
   try {
     const { whatsapp, otp } = req.body;
     const normalizedWhatsapp = getNormalizedWhatsapp(whatsapp);
@@ -177,7 +177,7 @@ exports.verifyOtp = async (req, res, next) => {
 // ==========================================
 // 3. FUNGSI LOGIN — Set httpOnly cookie
 // ==========================================
-exports.login = async (req, res, next) => {
+export const login = async (req, res, next) => {
   try {
     const { whatsapp, password } = req.body;
 
@@ -254,7 +254,7 @@ exports.login = async (req, res, next) => {
 // ==========================================
 // 4. FUNGSI LUPA & RESET PASSWORD
 // ==========================================
-exports.requestPasswordResetOtp = async (req, res, next) => {
+export const requestPasswordResetOtp = async (req, res, next) => {
   try {
     const normalizedWhatsapp = getNormalizedWhatsapp(req.body.whatsapp);
 
@@ -305,7 +305,7 @@ exports.requestPasswordResetOtp = async (req, res, next) => {
   }
 };
 
-exports.resetPassword = async (req, res, next) => {
+export const resetPassword = async (req, res, next) => {
   try {
     const normalizedWhatsapp = getNormalizedWhatsapp(req.body.whatsapp);
     const { otp, password } = req.body;

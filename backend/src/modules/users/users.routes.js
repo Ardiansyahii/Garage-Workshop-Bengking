@@ -1,7 +1,7 @@
-const express = require("express");
+import express from "express";
 const router = express.Router();
-const userController = require("./users.controller");
-const { verifyToken, authorizeRole } = require("../../shared/middlewares/auth");
+import * as userController from "./users.controller.js";
+import { verifyToken, authorizeRole } from "../../shared/middlewares/auth.js";
 
 // Profile user yang sedang login (semua role yang punya token)
 router.get("/profile", verifyToken, userController.getProfile);
@@ -36,4 +36,4 @@ router.delete(
   userController.deleteUser,
 );
 
-module.exports = router;
+export default router;

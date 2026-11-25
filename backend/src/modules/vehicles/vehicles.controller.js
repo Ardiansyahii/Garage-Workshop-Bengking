@@ -1,9 +1,9 @@
-const db = require("../../shared/config/db");
+import db from "../../shared/config/db.js";
 
 // ==========================================
 // 1. GET: Ambil Kendaraan (dengan Pagination)
 // ==========================================
-exports.getAllVehicles = async (req, res, next) => {
+export const getAllVehicles = async (req, res, next) => {
   try {
     const { user_id, page = 1, limit = 20 } = req.query;
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -58,7 +58,7 @@ exports.getAllVehicles = async (req, res, next) => {
 // ==========================================
 // 2. POST: Tambah Kendaraan Baru
 // ==========================================
-exports.createVehicle = async (req, res, next) => {
+export const createVehicle = async (req, res, next) => {
   try {
     const { user_id, vehicle_name, license_plate } = req.body;
 
@@ -111,7 +111,7 @@ exports.createVehicle = async (req, res, next) => {
 // ==========================================
 // 3. DELETE: Hapus Kendaraan
 // ==========================================
-exports.deleteVehicle = async (req, res, next) => {
+export const deleteVehicle = async (req, res, next) => {
   try {
     const { id } = req.params;
 

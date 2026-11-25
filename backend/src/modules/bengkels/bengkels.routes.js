@@ -1,7 +1,7 @@
-const express = require("express");
+import express from "express";
 const router = express.Router();
-const bengkelController = require("./bengkels.controller");
-const { verifyToken, authorizeRole } = require("../../shared/middlewares/auth");
+import * as bengkelController from "./bengkels.controller.js";
+import { verifyToken, authorizeRole } from "../../shared/middlewares/auth.js";
 
 // GET /api/bengkels -> Ambil daftar bengkel (Semua role yang login)
 router.get("/", verifyToken, bengkelController.getAllBengkels);
@@ -22,4 +22,4 @@ router.delete(
   bengkelController.deleteBengkel,
 );
 
-module.exports = router;
+export default router;

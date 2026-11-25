@@ -1,7 +1,7 @@
-const express = require("express");
+import express from "express";
 const router = express.Router();
-const scheduleController = require("./schedules.controller");
-const { verifyToken, authorizeRole } = require("../../shared/middlewares/auth");
+import * as scheduleController from "./schedules.controller.js";
+import { verifyToken, authorizeRole } from "../../shared/middlewares/auth.js";
 
 // GET /api/schedules/:bengkel_id -> Ambil jadwal operasional per bengkel
 router.get(
@@ -34,4 +34,4 @@ router.delete(
   scheduleController.deleteSchedule,
 );
 
-module.exports = router;
+export default router;

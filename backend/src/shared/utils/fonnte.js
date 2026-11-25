@@ -95,4 +95,4 @@ const sendWhatsAppNotification = async (target, message, options = {}) => {
   }
 };
 
-module.exports = { sendWhatsAppNotification, normalizeWhatsAppNumber };
+export { sendWhatsAppNotification, normalizeWhatsAppNumber };

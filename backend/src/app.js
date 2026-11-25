@@ -1,8 +1,8 @@
-const express = require("express");
-const cors = require("cors");
-const cookieParser = require("cookie-parser");
-const helmet = require("helmet");
-const rateLimit = require("express-rate-limit");
+import express from "express";
+import cors from "cors";
+import cookieParser from "cookie-parser";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
 
 const app = express();
 
@@ -51,17 +51,17 @@ app.use("/api/", generalLimiter);
 // ==========================================
 // 2. IMPORT ROUTES (HMVC MODULES)
 // ==========================================
-const authRoutes = require("./modules/auth/auth.routes");
-const servicesRoutes = require("./modules/services/services.routes");
-const bookingsRoutes = require("./modules/bookings/bookings.routes");
-const bengkelsRoutes = require("./modules/bengkels/bengkels.routes");
-const vehiclesRoutes = require("./modules/vehicles/vehicles.routes");
-const usersRoutes = require("./modules/users/users.routes");
-const adminBengkelRoutes = require("./modules/admin-bengkel/adminBengkel.routes");
-const superadminBookingRoutes = require("./modules/superadmin-bookings/superadminBookings.routes");
-const scheduleRoutes = require("./modules/schedules/schedules.routes");
-const registerMitraRoutes = require("./modules/register-mitra/registerMitra.routes");
-const profileRoutes = require("./modules/profile/profile.routes");
+import authRoutes from "./modules/auth/auth.routes.js";
+import servicesRoutes from "./modules/services/services.routes.js";
+import bookingsRoutes from "./modules/bookings/bookings.routes.js";
+import bengkelsRoutes from "./modules/bengkels/bengkels.routes.js";
+import vehiclesRoutes from "./modules/vehicles/vehicles.routes.js";
+import usersRoutes from "./modules/users/users.routes.js";
+import adminBengkelRoutes from "./modules/admin-bengkel/adminBengkel.routes.js";
+import superadminBookingRoutes from "./modules/superadmin-bookings/superadminBookings.routes.js";
+import scheduleRoutes from "./modules/schedules/schedules.routes.js";
+import registerMitraRoutes from "./modules/register-mitra/registerMitra.routes.js";
+import profileRoutes from "./modules/profile/profile.routes.js";
 
 // ==========================================
 // 3. GUNAKAN ROUTES
@@ -113,4 +113,4 @@ app.use((err, req, res, next) => {
   });
 });
 
-module.exports = app;
+export default app;

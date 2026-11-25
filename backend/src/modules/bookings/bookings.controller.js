@@ -1,11 +1,11 @@
-const db = require("../../shared/config/db");
-const { sendWhatsAppNotification } = require("../../shared/utils/fonnte");
-const { generateBookingCode } = require("../../shared/utils/helpers");
+import db from "../../shared/config/db.js";
+import { sendWhatsAppNotification } from "../../shared/utils/fonnte.js";
+import { generateBookingCode } from "../../shared/utils/helpers.js";
 
 // ==========================================
 // 1. GET: Ambil & Cari Data Booking (dengan Pagination)
 // ==========================================
-exports.getAllBookings = async (req, res, next) => {
+export const getAllBookings = async (req, res, next) => {
   try {
     const { user_id, bengkel_id, search, page = 1, limit = 20 } = req.query;
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -78,7 +78,7 @@ exports.getAllBookings = async (req, res, next) => {
 // ==========================================
 // 2. POST: Membuat Booking Baru (+ Notifikasi WA)
 // ==========================================
-exports.createBooking = async (req, res, next) => {
+export const createBooking = async (req, res, next) => {
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
@@ -199,7 +199,7 @@ exports.createBooking = async (req, res, next) => {
 // ==========================================
 // 3. PATCH: Ubah Status Booking (+ Notifikasi WA)
 // ==========================================
-exports.updateStatus = async (req, res, next) => {
+export const updateStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { status } = req.body;
@@ -264,7 +264,7 @@ exports.updateStatus = async (req, res, next) => {
 // ==========================================
 // 4. DELETE: Hapus Booking
 // ==========================================
-exports.deleteBooking = async (req, res, next) => {
+export const deleteBooking = async (req, res, next) => {
   try {
     const { id } = req.params;
 

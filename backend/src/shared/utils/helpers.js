@@ -1,6 +1,6 @@
-const crypto = require("crypto");
-const bcrypt = require("bcryptjs");
-const { v4: uuidv4 } = require("uuid");
+import crypto from "crypto";
+import bcrypt from "bcryptjs";
+import { v4 as uuidv4 } from "uuid";
 
 const BCRYPT_SALT_ROUNDS = 10;
 const OTP_LENGTH = 6;
@@ -62,7 +62,7 @@ const sanitizeInput = (input) => {
     .replace(/'/g, "&#x27;");
 };
 
-module.exports = {
+export {
   hashPassword,
   generateOtp,
   generateBookingCode,

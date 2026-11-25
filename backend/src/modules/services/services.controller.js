@@ -1,9 +1,9 @@
-const db = require("../../shared/config/db");
+import db from "../../shared/config/db.js";
 
 // ==========================================
 // 1. GET: Ambil Layanan Berdasarkan Bengkel (dengan Pagination)
 // ==========================================
-exports.getAllServices = async (req, res, next) => {
+export const getAllServices = async (req, res, next) => {
   try {
     const { bengkel_id, page = 1, limit = 20, search } = req.query;
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -54,7 +54,7 @@ exports.getAllServices = async (req, res, next) => {
 // ==========================================
 // 2. POST: Tambah Layanan Baru
 // ==========================================
-exports.createService = async (req, res, next) => {
+export const createService = async (req, res, next) => {
   try {
     const { bengkel_id, service_name, price, description } = req.body;
 
@@ -93,7 +93,7 @@ exports.createService = async (req, res, next) => {
 // ==========================================
 // 3. DELETE: Hapus Layanan
 // ==========================================
-exports.deleteService = async (req, res, next) => {
+export const deleteService = async (req, res, next) => {
   try {
     const { id } = req.params;
 

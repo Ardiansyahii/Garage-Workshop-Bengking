@@ -1,7 +1,7 @@
-const express = require("express");
+import express from "express";
 const router = express.Router();
-const vehicleController = require("./vehicles.controller");
-const { verifyToken, authorizeRole } = require("../../shared/middlewares/auth");
+import * as vehicleController from "./vehicles.controller.js";
+import { verifyToken, authorizeRole } from "../../shared/middlewares/auth.js";
 
 // GET /api/vehicles -> Ambil daftar kendaraan (Semua role yang login)
 router.get("/", verifyToken, vehicleController.getAllVehicles);
@@ -22,4 +22,4 @@ router.delete(
   vehicleController.deleteVehicle,
 );
 
-module.exports = router;
+export default router;

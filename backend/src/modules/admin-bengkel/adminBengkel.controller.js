@@ -1,11 +1,11 @@
-const bcrypt = require("bcryptjs");
-const db = require("../../shared/config/db");
-const { hashPassword, validatePassword } = require("../../shared/utils/helpers");
+import bcrypt from "bcryptjs";
+import db from "../../shared/config/db.js";
+import { hashPassword, validatePassword } from "../../shared/utils/helpers.js";
 
 // ==========================================
 // 1. GET: Ambil Semua Admin Bengkel (dengan Pagination)
 // ==========================================
-exports.getAllAdminBengkels = async (req, res, next) => {
+export const getAllAdminBengkels = async (req, res, next) => {
   try {
     const { page = 1, limit = 20, search } = req.query;
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -59,7 +59,7 @@ exports.getAllAdminBengkels = async (req, res, next) => {
 // ==========================================
 // 2. POST: Tambah Admin Bengkel Baru
 // ==========================================
-exports.createAdminBengkel = async (req, res, next) => {
+export const createAdminBengkel = async (req, res, next) => {
   try {
     const { name, whatsapp, password, bengkel_id } = req.body;
 
@@ -116,7 +116,7 @@ exports.createAdminBengkel = async (req, res, next) => {
 // ==========================================
 // 3. PUT: Edit Admin Bengkel
 // ==========================================
-exports.updateAdminBengkel = async (req, res, next) => {
+export const updateAdminBengkel = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { name, whatsapp, password, bengkel_id } = req.body;
@@ -191,7 +191,7 @@ exports.updateAdminBengkel = async (req, res, next) => {
 // ==========================================
 // 4. DELETE: Hapus Admin Bengkel
 // ==========================================
-exports.deleteAdminBengkel = async (req, res, next) => {
+export const deleteAdminBengkel = async (req, res, next) => {
   try {
     const { id } = req.params;
 

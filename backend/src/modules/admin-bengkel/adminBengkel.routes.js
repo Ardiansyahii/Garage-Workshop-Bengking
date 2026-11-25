@@ -1,7 +1,7 @@
-const express = require("express");
+import express from "express";
 const router = express.Router();
-const adminBengkelController = require("./adminBengkel.controller");
-const { verifyToken, authorizeRole } = require("../../shared/middlewares/auth");
+import * as adminBengkelController from "./adminBengkel.controller.js";
+import { verifyToken, authorizeRole } from "../../shared/middlewares/auth.js";
 
 // GET /api/admin-bengkel -> Ambil semua admin bengkel (Superadmin only)
 router.get(
@@ -35,4 +35,4 @@ router.delete(
   adminBengkelController.deleteAdminBengkel,
 );
 
-module.exports = router;
+export default router;

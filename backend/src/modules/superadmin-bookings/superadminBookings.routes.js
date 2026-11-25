@@ -1,7 +1,7 @@
-const express = require("express");
+import express from "express";
 const router = express.Router();
-const superadminBookingController = require("./superadminBookings.controller");
-const { verifyToken, authorizeRole } = require("../../shared/middlewares/auth");
+import * as superadminBookingController from "./superadminBookings.controller.js";
+import { verifyToken, authorizeRole } from "../../shared/middlewares/auth.js";
 
 // Semua routes di sini khusus Superadmin
 
@@ -29,4 +29,4 @@ router.delete(
   superadminBookingController.deleteSuperadminBooking,
 );
 
-module.exports = router;
+export default router;

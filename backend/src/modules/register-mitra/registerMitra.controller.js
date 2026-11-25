@@ -1,11 +1,11 @@
-const db = require("../../shared/config/db");
-const { sendWhatsAppNotification } = require("../../shared/utils/fonnte");
-const { hashPassword, validatePassword } = require("../../shared/utils/helpers");
+import db from "../../shared/config/db.js";
+import { sendWhatsAppNotification } from "../../shared/utils/fonnte.js";
+import { hashPassword, validatePassword } from "../../shared/utils/helpers.js";
 
 // ==========================================
 // 1. POST: Kirim Pengajuan Kemitraan (Public)
 // ==========================================
-exports.createMitraRequest = async (req, res, next) => {
+export const createMitraRequest = async (req, res, next) => {
   try {
     const { owner_name, whatsapp, password, bengkel_name, address, phone } =
       req.body;
@@ -77,7 +77,7 @@ exports.createMitraRequest = async (req, res, next) => {
 // ==========================================
 // 2. GET: Ambil Daftar Pengajuan (Khusus Superadmin)
 // ==========================================
-exports.getMitraRequests = async (req, res, next) => {
+export const getMitraRequests = async (req, res, next) => {
   try {
     const { page = 1, limit = 20 } = req.query;
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -112,7 +112,7 @@ exports.getMitraRequests = async (req, res, next) => {
 // ==========================================
 // 3. POST: Setujui (Approve) Pengajuan
 // ==========================================
-exports.approveMitraRequest = async (req, res, next) => {
+export const approveMitraRequest = async (req, res, next) => {
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
@@ -178,7 +178,7 @@ exports.approveMitraRequest = async (req, res, next) => {
 // ==========================================
 // 4. POST: Tolak (Reject) Pengajuan
 // ==========================================
-exports.rejectMitraRequest = async (req, res, next) => {
+export const rejectMitraRequest = async (req, res, next) => {
   try {
     const { id } = req.params;
     const [requestData] = await db.query(

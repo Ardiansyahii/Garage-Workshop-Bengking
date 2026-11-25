@@ -1,7 +1,7 @@
-const express = require("express");
+import express from "express";
 const router = express.Router();
-const bookingController = require("./bookings.controller");
-const { verifyToken, authorizeRole } = require("../../shared/middlewares/auth");
+import * as bookingController from "./bookings.controller.js";
+import { verifyToken, authorizeRole } from "../../shared/middlewares/auth.js";
 
 // GET /api/bookings -> Semua yang login bisa melihat
 router.get("/", verifyToken, bookingController.getAllBookings);
@@ -30,4 +30,4 @@ router.delete(
   bookingController.deleteBooking,
 );
 
-module.exports = router;
+export default router;

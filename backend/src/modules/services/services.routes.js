@@ -1,7 +1,7 @@
-const express = require("express");
+import express from "express";
 const router = express.Router();
-const serviceController = require("./services.controller");
-const { verifyToken, authorizeRole } = require("../../shared/middlewares/auth");
+import * as serviceController from "./services.controller.js";
+import { verifyToken, authorizeRole } from "../../shared/middlewares/auth.js";
 
 // GET /api/services -> Ambil daftar layanan (Semua role yang login)
 router.get("/", verifyToken, serviceController.getAllServices);
@@ -22,4 +22,4 @@ router.delete(
   serviceController.deleteService,
 );
 
-module.exports = router;
+export default router;

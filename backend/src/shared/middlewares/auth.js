@@ -1,4 +1,4 @@
-const jwt = require("jsonwebtoken");
+import jwt from "jsonwebtoken";
 
 const SECRET_KEY = process.env.JWT_SECRET;
 
@@ -65,4 +65,4 @@ const signToken = (payload) => {
   return jwt.sign(payload, SECRET_KEY, { expiresIn: "24h" });
 };
 
-module.exports = { verifyToken, authorizeRole, signToken };
+export { verifyToken, authorizeRole, signToken };

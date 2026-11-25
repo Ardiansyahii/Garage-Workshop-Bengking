@@ -1,9 +1,9 @@
-const db = require("../../shared/config/db");
+import db from "../../shared/config/db.js";
 
 // ==========================================
 // 1. GET: Ambil Semua Data Booking (Superadmin) dengan Pagination
 // ==========================================
-exports.getAllSuperadminBookings = async (req, res, next) => {
+export const getAllSuperadminBookings = async (req, res, next) => {
   try {
     const { page = 1, limit = 20, search, status } = req.query;
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -67,7 +67,7 @@ exports.getAllSuperadminBookings = async (req, res, next) => {
 // ==========================================
 // 2. PUT: Ubah Status Booking (Superadmin)
 // ==========================================
-exports.updateSuperadminBookingStatus = async (req, res, next) => {
+export const updateSuperadminBookingStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { status } = req.body;
@@ -107,7 +107,7 @@ exports.updateSuperadminBookingStatus = async (req, res, next) => {
 // ==========================================
 // 3. DELETE: Hapus Booking (Superadmin)
 // ==========================================
-exports.deleteSuperadminBooking = async (req, res, next) => {
+export const deleteSuperadminBooking = async (req, res, next) => {
   try {
     const { id } = req.params;
 

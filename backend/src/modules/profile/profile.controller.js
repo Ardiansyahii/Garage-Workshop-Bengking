@@ -1,10 +1,10 @@
-const db = require("../../shared/config/db");
-const { hashPassword, validatePassword } = require("../../shared/utils/helpers");
+import db from "../../shared/config/db.js";
+import { hashPassword, validatePassword } from "../../shared/utils/helpers.js";
 
 // ==========================================
 // 1. GET: Ambil Data Profil
 // ==========================================
-exports.getMyProfile = async (req, res, next) => {
+export const getMyProfile = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const userRole = req.user.role;
@@ -103,16 +103,16 @@ const updateProfile = async (req, res, next, successMessage) => {
   }
 };
 
-exports.updateUserProfile = (req, res, next) =>
+export const updateUserProfile = (req, res, next) =>
   updateProfile(req, res, next, "Profil pelanggan berhasil diperbarui!");
 
-exports.updateAdminProfile = (req, res, next) =>
+export const updateAdminProfile = (req, res, next) =>
   updateProfile(req, res, next, "Profil Admin berhasil diperbarui!");
 
 // ==========================================
 // 3. PUT: Update Informasi Bengkel
 // ==========================================
-exports.updateBengkelInfo = async (req, res, next) => {
+export const updateBengkelInfo = async (req, res, next) => {
   try {
     const bengkelId = req.user.bengkel_id;
     const { name, address, phone } = req.body;
