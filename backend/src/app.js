@@ -49,19 +49,19 @@ app.use("/api/auth", authLimiter);
 app.use("/api/", generalLimiter);
 
 // ==========================================
-// 2. IMPORT ROUTES
+// 2. IMPORT ROUTES (HMVC MODULES)
 // ==========================================
-const authRoutes = require("./routes/auth");
-const servicesRoutes = require("./routes/services");
-const bookingsRoutes = require("./routes/bookings");
-const bengkelsRoutes = require("./routes/bengkels");
-const vehiclesRoutes = require("./routes/vehicles");
-const usersRoutes = require("./routes/users");
-const adminBengkelRoutes = require("./routes/adminBengkel");
-const superadminBookingRoutes = require("./routes/superadminBookings");
-const scheduleRoutes = require("./routes/schedules");
-const registerMitraRoutes = require("./routes/registerMitra");
-const profileRoutes = require("./routes/profile");
+const authRoutes = require("./modules/auth/auth.routes");
+const servicesRoutes = require("./modules/services/services.routes");
+const bookingsRoutes = require("./modules/bookings/bookings.routes");
+const bengkelsRoutes = require("./modules/bengkels/bengkels.routes");
+const vehiclesRoutes = require("./modules/vehicles/vehicles.routes");
+const usersRoutes = require("./modules/users/users.routes");
+const adminBengkelRoutes = require("./modules/admin-bengkel/adminBengkel.routes");
+const superadminBookingRoutes = require("./modules/superadmin-bookings/superadminBookings.routes");
+const scheduleRoutes = require("./modules/schedules/schedules.routes");
+const registerMitraRoutes = require("./modules/register-mitra/registerMitra.routes");
+const profileRoutes = require("./modules/profile/profile.routes");
 
 // ==========================================
 // 3. GUNAKAN ROUTES

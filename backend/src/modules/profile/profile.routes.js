@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
-const profileController = require("../controllers/profileController");
-const { verifyToken } = require("../middlewares/auth");
+const profileController = require("./profile.controller");
+const { verifyToken } = require("../../shared/middlewares/auth");
 
 // GET /api/profile -> Ambil profil berdasarkan role login (Admin/Bengkel atau User/Pelanggan)
 router.get("/", verifyToken, profileController.getMyProfile);

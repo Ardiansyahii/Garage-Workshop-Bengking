@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
-const bookingController = require("../controllers/bookingController");
-const { verifyToken, authorizeRole } = require("../middlewares/auth");
+const bookingController = require("./bookings.controller");
+const { verifyToken, authorizeRole } = require("../../shared/middlewares/auth");
 
 // GET /api/bookings -> Semua yang login bisa melihat
 router.get("/", verifyToken, bookingController.getAllBookings);

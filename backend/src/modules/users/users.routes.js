@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
-const userController = require("../controllers/userController");
-const { verifyToken, authorizeRole } = require("../middlewares/auth");
+const userController = require("./users.controller");
+const { verifyToken, authorizeRole } = require("../../shared/middlewares/auth");
 
 // Profile user yang sedang login (semua role yang punya token)
 router.get("/profile", verifyToken, userController.getProfile);

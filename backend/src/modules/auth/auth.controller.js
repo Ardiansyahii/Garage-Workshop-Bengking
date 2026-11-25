@@ -1,15 +1,15 @@
 const bcrypt = require("bcryptjs");
-const db = require("../config/db");
+const db = require("../../shared/config/db");
 const {
   sendWhatsAppNotification,
   normalizeWhatsAppNumber,
-} = require("../utils/fonnte");
-const { signToken } = require("../middlewares/auth");
+} = require("../../shared/utils/fonnte");
+const { signToken } = require("../../shared/middlewares/auth");
 const {
   hashPassword,
   generateOtp,
   validatePassword,
-} = require("../utils/helpers");
+} = require("../../shared/utils/helpers");
 
 const otpStore = new Map();
 const passwordResetStore = new Map();

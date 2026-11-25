@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
-const superadminBookingController = require("../controllers/superadminBookingController");
-const { verifyToken, authorizeRole } = require("../middlewares/auth");
+const superadminBookingController = require("./superadminBookings.controller");
+const { verifyToken, authorizeRole } = require("../../shared/middlewares/auth");
 
 // Semua routes di sini khusus Superadmin
 

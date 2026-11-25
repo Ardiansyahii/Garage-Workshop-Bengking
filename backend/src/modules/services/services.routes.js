@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
-const serviceController = require("../controllers/serviceController");
-const { verifyToken, authorizeRole } = require("../middlewares/auth");
+const serviceController = require("./services.controller");
+const { verifyToken, authorizeRole } = require("../../shared/middlewares/auth");
 
 // GET /api/services -> Ambil daftar layanan (Semua role yang login)
 router.get("/", verifyToken, serviceController.getAllServices);

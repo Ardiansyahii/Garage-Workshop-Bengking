@@ -1,6 +1,6 @@
 const bcrypt = require("bcryptjs");
-const db = require("../config/db");
-const { hashPassword, validatePassword } = require("../utils/helpers");
+const db = require("../../shared/config/db");
+const { hashPassword, validatePassword } = require("../../shared/utils/helpers");
 
 // ==========================================
 // 1. GET: Ambil Semua Admin Bengkel (dengan Pagination)

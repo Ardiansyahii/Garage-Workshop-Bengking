@@ -1,10 +1,10 @@
 const bcrypt = require("bcryptjs");
-const db = require("../config/db");
-const { hashPassword, validatePassword, generateOtp } = require("../utils/helpers");
+const db = require("../../shared/config/db");
+const { hashPassword, validatePassword, generateOtp } = require("../../shared/utils/helpers");
 const {
   normalizeWhatsAppNumber,
   sendWhatsAppNotification,
-} = require("../utils/fonnte");
+} = require("../../shared/utils/fonnte");
 
 const profileOtpStore = new Map();
 const PROFILE_OTP_TTL_MS = 5 * 60 * 1000;

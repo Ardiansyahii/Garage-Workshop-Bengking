@@ -1,4 +1,4 @@
-const db = require("../config/db.js");
+const db = require("../../shared/config/db.js");
 const bcrypt = require("bcryptjs");
 
 async function createSuperadmin() {

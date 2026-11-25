@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
-const scheduleController = require("../controllers/scheduleController");
-const { verifyToken, authorizeRole } = require("../middlewares/auth");
+const scheduleController = require("./schedules.controller");
+const { verifyToken, authorizeRole } = require("../../shared/middlewares/auth");
 
 // GET /api/schedules/:bengkel_id -> Ambil jadwal operasional per bengkel
 router.get(

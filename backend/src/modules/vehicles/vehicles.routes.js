@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
-const vehicleController = require("../controllers/vehicleController");
-const { verifyToken, authorizeRole } = require("../middlewares/auth");
+const vehicleController = require("./vehicles.controller");
+const { verifyToken, authorizeRole } = require("../../shared/middlewares/auth");
 
 // GET /api/vehicles -> Ambil daftar kendaraan (Semua role yang login)
 router.get("/", verifyToken, vehicleController.getAllVehicles);

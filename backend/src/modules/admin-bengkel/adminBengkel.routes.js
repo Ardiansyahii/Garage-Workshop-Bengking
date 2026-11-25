@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
-const adminBengkelController = require("../controllers/adminBengkelController");
-const { verifyToken, authorizeRole } = require("../middlewares/auth");
+const adminBengkelController = require("./adminBengkel.controller");
+const { verifyToken, authorizeRole } = require("../../shared/middlewares/auth");
 
 // GET /api/admin-bengkel -> Ambil semua admin bengkel (Superadmin only)
 router.get(

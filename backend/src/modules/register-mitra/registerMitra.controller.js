@@ -1,6 +1,6 @@
-const db = require("../config/db");
-const { sendWhatsAppNotification } = require("../utils/fonnte");
-const { hashPassword, validatePassword } = require("../utils/helpers");
+const db = require("../../shared/config/db");
+const { sendWhatsAppNotification } = require("../../shared/utils/fonnte");
+const { hashPassword, validatePassword } = require("../../shared/utils/helpers");
 
 // ==========================================
 // 1. POST: Kirim Pengajuan Kemitraan (Public)

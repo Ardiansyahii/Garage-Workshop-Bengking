@@ -1,6 +1,6 @@
-const db = require("../config/db");
-const { sendWhatsAppNotification } = require("../utils/fonnte");
-const { generateBookingCode } = require("../utils/helpers");
+const db = require("../../shared/config/db");
+const { sendWhatsAppNotification } = require("../../shared/utils/fonnte");
+const { generateBookingCode } = require("../../shared/utils/helpers");
 
 // ==========================================
 // 1. GET: Ambil & Cari Data Booking (dengan Pagination)

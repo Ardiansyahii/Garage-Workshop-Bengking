@@ -1,4 +1,4 @@
-const db = require("../config/db");
+const db = require("../../shared/config/db");
 
 // ==========================================
 // 1. GET: Ambil Semua Daftar Bengkel (dengan Pagination)

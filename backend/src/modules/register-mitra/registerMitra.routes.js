@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
-const registerMitraController = require("../controllers/registerMitraController");
-const { verifyToken, authorizeRole } = require("../middlewares/auth");
+const registerMitraController = require("./registerMitra.controller");
+const { verifyToken, authorizeRole } = require("../../shared/middlewares/auth");
 
 // POST /api/register-mitra -> Publik (Calon mitra mengisi formulir pengajuan)
 router.post("/", registerMitraController.createMitraRequest);
