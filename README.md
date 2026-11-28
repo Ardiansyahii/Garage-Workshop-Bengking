@@ -64,11 +64,17 @@ backend/src/database/migrations/full_schema.sql
 ```
 
 4. Pastikan konfigurasi database di backend sesuai dengan environment lokal Anda.
-   Untuk database yang sudah ada, jalankan migration satu kali:
+   Untuk database yang sudah ada, jalankan migration berikut (keduanya aman
+   dijalankan lebih dari sekali):
 
 ```bash
 backend/src/database/migrations/2026_11_28_add_schedule_slot_capacity.sql
+backend/src/database/migrations/2026_11_28_lock_demo_accounts.sql
 ```
+
+Migration terakhir mengunci akun demo lama yang masih memakai password
+`Admin123!`. Akun tersebut tidak dihapus agar riwayat booking tetap utuh, dan
+harus diakses ulang lewat alur lupa password/OTP.
 
 ## 2. Setup Backend
 
