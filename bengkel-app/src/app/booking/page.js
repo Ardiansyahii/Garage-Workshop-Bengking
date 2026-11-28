@@ -18,14 +18,24 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
+const getStoredUser = () => {
+  if (typeof window === "undefined") return null;
+  try {
+    return JSON.parse(window.localStorage.getItem("user_session") || "null");
+  } catch {
+    return null;
+  }
+};
+
 export default function BookingPage() {
-  const [user, setUser] = useState(null);
+  const [user] = useState(getStoredUser);
   const [isLoading, setIsLoading] = useState(true);
 
   // State Data Master
   const [bengkels, setBengkels] = useState([]);
   const [services, setServices] = useState([]);
-  const [schedules, setSchedules] = useState([]);
+  const [servicesLoadError, setServicesLoadError] = useState(false);
+  const [availableSlots, setAvailableSlots] = useState([]);
 
   // State Pemilihan (Kiri)
   const [selectedBengkel, setSelectedBengkel] = useState(null);
@@ -43,7 +53,7 @@ export default function BookingPage() {
   // 1. Cek Sesi & Ambil Daftar Bengkel
   useEffect(() => {
     const session = localStorage.getItem("user_session");
-    if (!session) {
+    if (!session || !user) {
       Swal.fire({
         icon: "warning",
         title: "Akses Dibatasi",
@@ -56,19 +66,29 @@ export default function BookingPage() {
       });
       return;
     }
-    setUser(JSON.parse(session));
-
     fetchWithAuth(`/api/bengkels`)
       .then((data) => {
+        if (data === null) return;
         if (data?.success) setBengkels(data.data || []);
+        else throw new Error(data?.message || "Gagal memuat daftar bengkel.");
         setIsLoading(false);
       })
-      .catch(() => setIsLoading(false));
-  }, []);
+      .catch((error) => {
+        setIsLoading(false);
+        Swal.fire({
+          icon: "error",
+          title: "Gagal Memuat Bengkel",
+          text: error.message || "Silakan coba lagi.",
+        });
+      });
+  }, [user]);
 
   // 2. Handler Saat Bengkel Dipilih
   const handleSelectBengkel = async (bengkel) => {
     setSelectedBengkel(bengkel);
+    setAvailableSlots([]);
+    setServices([]);
+    setServicesLoadError(false);
     setFormData({
       ...formData,
       service_id: "",
@@ -78,21 +98,32 @@ export default function BookingPage() {
     }); // Reset form terkait
 
     // Fetch Layanan dari Bengkel ini
-    fetchWithAuth(`/api/services?bengkel_id=${bengkel.id}`).then((data) =>
-      setServices(data?.success ? data.data : []),
-    );
+    try {
+      const data = await fetchWithAuth(
+        `/api/services?bengkel_id=${bengkel.id}`,
+      );
+      if (data === null) return;
+      if (!data?.success) {
+        throw new Error(data?.message || "Gagal memuat layanan bengkel.");
+      }
+      setServices(data.data || []);
+    } catch (error) {
+      setServicesLoadError(true);
+      Swal.fire({
+        icon: "error",
+        title: "Gagal Memuat Layanan",
+        text: error.message || "Silakan coba lagi.",
+      });
+    }
 
-    // Fetch Jadwal dari Bengkel ini
-    fetchWithAuth(`/api/schedules/${bengkel.id}`).then((data) =>
-      setSchedules(data?.success ? data.data : []),
-    );
   };
 
   // 3. Handler Saat Kembali ke Daftar Bengkel
   const handleBackToBengkels = () => {
     setSelectedBengkel(null);
     setServices([]);
-    setSchedules([]);
+    setServicesLoadError(false);
+    setAvailableSlots([]);
     setFormData({
       ...formData,
       service_id: "",
@@ -102,89 +133,43 @@ export default function BookingPage() {
     });
   };
 
-  // 4. Validasi Tanggal (Cek Hari Libur)
-  const handleDateChange = (e) => {
+  // 4. Ambil slot yang masih tersedia pada tanggal pilihan.
+  const handleDateChange = async (e) => {
     const selectedDate = e.target.value;
+    setAvailableSlots([]);
+    setFormData((previous) => ({
+      ...previous,
+      booking_date: selectedDate,
+      booking_time: "",
+    }));
+    if (!selectedDate || !selectedBengkel) return;
 
-    // Dapatkan Nama Hari dari tanggal yang dipilih (Format JavaScript: 0 = Minggu, 1 = Senin, dst)
-    const dateObj = new Date(selectedDate);
-    const days = [
-      "Minggu",
-      "Senin",
-      "Selasa",
-      "Rabu",
-      "Kamis",
-      "Jumat",
-      "Sabtu",
-    ];
-    const dayName = days[dateObj.getDay()];
-
-    // Cari jadwal bengkel di hari tersebut
-    const schedule = schedules.find((s) => s.day_name === dayName);
-
-    if (!schedule || schedule.is_closed) {
+    try {
+      const data = await fetchWithAuth(
+        `/api/bookings/availability?bengkel_id=${selectedBengkel.id}&date=${selectedDate}`,
+      );
+      if (data === null) return;
+      if (data?.success) {
+        setAvailableSlots(data.data || []);
+        if (data.data?.length === 0) {
+          Swal.fire({
+            icon: "info",
+            title: "Tidak Ada Slot Tersedia",
+            text: "Bengkel tutup atau belum memiliki slot booking pada tanggal tersebut.",
+            background: "#FFFFFF",
+            color: "#111111",
+          });
+        }
+      }
+    } catch (error) {
       Swal.fire({
         icon: "error",
-        title: "Bengkel Tutup",
-        text: `Maaf, ${selectedBengkel.name} tutup/libur pada hari ${dayName}. Silakan pilih tanggal lain.`,
-        background: "#FFFFFF",
-        color: "#111111",
-        confirmButtonColor: "#111111",
-      });
-      setFormData({ ...formData, booking_date: "", booking_time: "" });
-      return;
-    }
-
-    setFormData({ ...formData, booking_date: selectedDate, booking_time: "" });
-  };
-
-  // 5. Validasi Jam (Cek Jam Operasional)
-  const handleTimeChange = (e) => {
-    const selectedTime = e.target.value;
-
-    if (!formData.booking_date) {
-      Swal.fire({
-        icon: "info",
-        title: "Pilih Tanggal Dulu",
-        text: "Silakan tentukan tanggal servis terlebih dahulu.",
+        title: "Gagal Memuat Slot",
+        text: error.message || "Silakan coba lagi.",
         background: "#FFFFFF",
         color: "#111111",
       });
-      setFormData({ ...formData, booking_time: "" });
-      return;
     }
-
-    const dateObj = new Date(formData.booking_date);
-    const days = [
-      "Minggu",
-      "Senin",
-      "Selasa",
-      "Rabu",
-      "Kamis",
-      "Jumat",
-      "Sabtu",
-    ];
-    const schedule = schedules.find(
-      (s) => s.day_name === days[dateObj.getDay()],
-    );
-
-    const openTime = schedule.open_time.substring(0, 5);
-    const closeTime = schedule.close_time.substring(0, 5);
-
-    if (selectedTime < openTime || selectedTime > closeTime) {
-      Swal.fire({
-        icon: "error",
-        title: "Di Luar Jam Operasional",
-        text: `Pada hari tersebut, bengkel buka dari jam ${openTime} sampai ${closeTime}.`,
-        background: "#FFFFFF",
-        color: "#111111",
-        confirmButtonColor: "#111111",
-      });
-      setFormData({ ...formData, booking_time: "" });
-      return;
-    }
-
-    setFormData({ ...formData, booking_time: selectedTime });
   };
 
   // 6. Submit Data ke Backend
@@ -204,7 +189,6 @@ export default function BookingPage() {
     // Konstruksi Payload sesuai field standar
     const payload = {
       bengkel_id: selectedBengkel.id,
-      user_id: user.id,
       service_id: formData.service_id,
       vehicle_name: formData.vehicle_name,
       license_plate: formData.license_plate,
@@ -228,13 +212,13 @@ export default function BookingPage() {
           color: "#111111",
           confirmButtonColor: "#111111",
         }).then(() => {
-          window.location.href = "/"; // Atau arahkan ke dashboard pelanggan jika sudah ada
+          window.location.href = "/";
         });
       } else {
         Swal.fire({
           icon: "error",
           title: "Gagal Booking",
-          text: data.message,
+          text: data.message || "Silakan coba lagi.",
           background: "#FFFFFF",
           color: "#111111",
         });
@@ -242,13 +226,20 @@ export default function BookingPage() {
     } catch (error) {
       Swal.fire({
         icon: "error",
-        title: "Error Jaringan",
-        text: "Gagal terhubung ke server.",
+        title: "Gagal Booking",
+        text: error.message || "Gagal terhubung ke server.",
         background: "#FFFFFF",
         color: "#111111",
       });
     }
   };
+
+  const today = new Date();
+  const minimumBookingDate = [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, "0"),
+    String(today.getDate()).padStart(2, "0"),
+  ].join("-");
 
   if (isLoading || !user) {
     return (
@@ -349,7 +340,11 @@ export default function BookingPage() {
                 Pilih Layanan Servis
               </h3>
 
-              {services.length === 0 ? (
+              {servicesLoadError ? (
+                <div className="text-center p-6 border border-dashed border-[#E5E5E5] rounded-2xl text-[#6B7280] text-xs">
+                  Layanan gagal dimuat. Pilih bengkel kembali untuk mencoba lagi.
+                </div>
+              ) : services.length === 0 ? (
                 <div className="text-center p-6 border border-dashed border-[#E5E5E5] rounded-2xl text-[#6B7280] text-xs">
                   Bengkel ini belum mendaftarkan layanannya.
                 </div>
@@ -488,7 +483,7 @@ export default function BookingPage() {
                   <input
                     type="date"
                     required
-                    min={new Date().toISOString().split("T")[0]}
+                    min={minimumBookingDate}
                     value={formData.booking_date}
                     onChange={handleDateChange}
                     className="w-full bg-[#F1F1F1] border border-[#E5E5E5] pl-10 pr-4 py-3 rounded-xl text-xs text-[#111111] outline-none focus:border-[#111111] transition cursor-pointer"
@@ -502,14 +497,26 @@ export default function BookingPage() {
                 </label>
                 <div className="relative">
                   <Clock className="absolute left-3 top-3.5 w-4 h-4 text-[#9CA3AF]" />
-                  <input
-                    type="time"
+                  <select
                     required
                     value={formData.booking_time}
-                    onChange={handleTimeChange}
+                    onChange={(e) =>
+                      setFormData({ ...formData, booking_time: e.target.value })
+                    }
                     className="w-full bg-[#F1F1F1] border border-[#E5E5E5] pl-10 pr-4 py-3 rounded-xl text-xs text-[#111111] outline-none focus:border-[#111111] transition cursor-pointer"
                     disabled={!formData.booking_date}
-                  />
+                  >
+                    <option value="">
+                      {availableSlots.length ? "Pilih slot" : "Tidak ada slot"}
+                    </option>
+                    {availableSlots
+                      .filter((slot) => slot.available > 0)
+                      .map((slot) => (
+                        <option key={slot.time} value={slot.time}>
+                          {slot.time} · sisa {slot.available} slot
+                        </option>
+                      ))}
+                  </select>
                 </div>
               </div>
             </div>

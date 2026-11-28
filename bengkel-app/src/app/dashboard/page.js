@@ -14,7 +14,6 @@ import {
   XCircle,
   FileText,
   Ban,
-  AlertCircle,
 } from "lucide-react";
 
 export default function UserDashboard() {
@@ -32,13 +31,10 @@ export default function UserDashboard() {
 
   const tabs = [
     "Semua",
-    "Pending",
-    "Menunggu Pembatalan",
-    "Menunggu Reschedule",
-    "Dikonfirmasi",
-    "Sedang Dikerjakan",
+    "Menunggu",
+    "Diproses",
     "Selesai",
-    "Dibatalkan",
+    "Batal",
   ];
 
   // ==========================================
@@ -47,8 +43,8 @@ export default function UserDashboard() {
   // Sekarang:   /api/bookings?user_id=...     (sesuai routes/bookings.js
   //             & bookingController.getAllBookings)
   // ==========================================
-  const fetchBookings = (userId) => {
-    fetchWithAuth(`/api/bookings?user_id=${userId}`)
+  const fetchBookings = () => {
+    fetchWithAuth(`/api/bookings?limit=100`)
       .then((data) => {
         if (data?.success) {
           setBookings(data.data);
@@ -65,56 +61,45 @@ export default function UserDashboard() {
     }
 
     localStorage.setItem("user", JSON.stringify(user));
-    fetchBookings(user.id);
+    fetchBookings();
 
     const interval = setInterval(() => {
-      fetchBookings(user.id);
-    }, 3000);
+      fetchBookings();
+    }, 30000);
 
     return () => clearInterval(interval);
   }, [user]);
 
   const handleCancelBooking = async (bookingId) => {
-    const { value: cancelReason } = await Swal.fire({
-      title: "Alasan Pembatalan",
-      text: "Tuliskan alasan mengapa kamu ingin membatalkan jadwal servis ini:",
-      input: "textarea",
-      inputPlaceholder: "Contoh: Ada keperluan mendadak / salah jadwal...",
+    const result = await Swal.fire({
+      title: "Batalkan booking?",
+      text: "Booking yang masih menunggu akan langsung dibatalkan.",
       showCancelButton: true,
-      confirmButtonText: "Kirim Pengajuan",
+      confirmButtonText: "Ya, batalkan",
       cancelButtonText: "Kembali",
       confirmButtonColor: "#111111",
       cancelButtonColor: "#9CA3AF",
       background: "#FFFFFF",
       color: "#111111",
-      inputValidator: (value) => {
-        if (!value) {
-          return "Kamu wajib mengisi alasan pembatalan!";
-        }
-      },
     });
 
-    if (cancelReason) {
+    if (result.isConfirmed) {
       try {
-        // NOTE: endpoint ini (/api/booking/cancel) belum terkonfirmasi ada
-        // di backend (routes/bookings.js). Cek dulu apakah route & controller
-        // untuk pembatalan booking sudah dibuat, kalau belum akan 404 juga.
-        const data = await fetchWithAuth("/api/booking/cancel", {
+        const data = await fetchWithAuth(`/api/bookings/${bookingId}/cancel`, {
           method: "PATCH",
-          body: JSON.stringify({ booking_id: bookingId, reason: cancelReason }),
         });
 
-        if (data.success) {
+        if (data?.success) {
           Swal.fire({
             icon: "success",
             iconColor: "#111111",
-            title: "Pengajuan Terkirim",
+            title: "Booking Dibatalkan",
             text: data.message,
             background: "#FFFFFF",
             color: "#111111",
             confirmButtonColor: "#111111",
           }).then(() => {
-            if (user) fetchBookings(user.id);
+            if (user) fetchBookings();
           });
         } else {
           Swal.fire({
@@ -133,6 +118,7 @@ export default function UserDashboard() {
           iconColor: "#111111",
           title: "Kesalahan Jaringan",
           text: "Gagal terhubung ke server.",
+          footer: error.message,
           background: "#FFFFFF",
           color: "#111111",
           confirmButtonColor: "#111111",
@@ -148,15 +134,13 @@ export default function UserDashboard() {
         <div style="text-align: left; font-size: 12px; color: #6B7280; display: flex; flex-direction: column; gap: 10px;">
           <label>Tanggal Baru:</label>
           <input type="date" id="swal-date" class="swal2-input" style="background: #F1F1F1; color: #111111; border: 1px solid #E5E5E5; margin: 0; width: 100%;">
-          <label>Jam Baru:</label>
+          <label>Jam Baru (slot 1 jam):</label>
           <input type="time" id="swal-time" class="swal2-input" style="background: #F1F1F1; color: #111111; border: 1px solid #E5E5E5; margin: 0; width: 100%;">
-          <label>Alasan Reschedule:</label>
-          <textarea id="swal-reason" class="swal2-textarea" placeholder="Contoh: Ada halangan mendadak di jam tersebut..." style="background: #F1F1F1; color: #111111; border: 1px solid #E5E5E5; margin: 0; width: 100%;"></textarea>
         </div>
       `,
       focusConfirm: false,
       showCancelButton: true,
-      confirmButtonText: "Ajukan Reschedule",
+      confirmButtonText: "Ubah Jadwal",
       cancelButtonText: "Batal",
       confirmButtonColor: "#111111",
       cancelButtonColor: "#9CA3AF",
@@ -165,40 +149,33 @@ export default function UserDashboard() {
       preConfirm: () => {
         const date = document.getElementById("swal-date").value;
         const time = document.getElementById("swal-time").value;
-        const reason = document.getElementById("swal-reason").value;
-        if (!date || !time || !reason) {
-          Swal.showValidationMessage("Semua field wajib diisi!");
+        if (!date || !time) {
+          Swal.showValidationMessage("Tanggal dan jam wajib diisi.");
         }
-        return { date, time, reason };
+        return { date, time };
       },
     });
 
     if (formValues) {
       try {
-        // NOTE: request ini PATCH ke /api/bookings (list endpoint), bukan ke
-        // /api/bookings/:id. Cek lagi apakah backend memang punya handler
-        // PATCH pada root "/", karena routes/bookings.js yang sebelumnya
-        // dishare hanya punya PATCH /:id/status, bukan PATCH untuk reschedule.
-        const data = await fetchWithAuth(`/api/bookings?user_id=${user.id}`, {
+        const data = await fetchWithAuth(`/api/bookings/${bookingId}/reschedule`, {
           method: "PATCH",
           body: JSON.stringify({
-            booking_id: bookingId,
-            new_date: formValues.date,
-            new_time: formValues.time,
-            reason: formValues.reason,
+            booking_date: formValues.date,
+            booking_time: formValues.time,
           }),
         });
-        if (data.success) {
+        if (data?.success) {
           Swal.fire({
             icon: "success",
             iconColor: "#111111",
-            title: "Berhasil Diajukan",
+            title: "Jadwal Diperbarui",
             text: data.message,
             background: "#FFFFFF",
             color: "#111111",
             confirmButtonColor: "#111111",
           });
-          if (user) fetchBookings(user.id);
+          if (user) fetchBookings();
         } else {
           Swal.fire({
             icon: "error",
@@ -215,7 +192,7 @@ export default function UserDashboard() {
           icon: "error",
           iconColor: "#111111",
           title: "Kesalahan Jaringan",
-          text: "Gagal terhubung ke server.",
+          text: err.message || "Gagal terhubung ke server.",
           background: "#FFFFFF",
           color: "#111111",
           confirmButtonColor: "#111111",
@@ -232,38 +209,17 @@ export default function UserDashboard() {
   // Badge status: hanya hitam, putih, dan abu-abu
   const getStatusBadge = (status) => {
     switch (status) {
-      case "Pending":
+      case "Menunggu":
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-[#F1F1F1] text-[#4B5563] border border-[#E5E5E5]">
-            <Clock className="w-3.5 h-3.5" strokeWidth={2.25} /> Pending
+            <Clock className="w-3.5 h-3.5" strokeWidth={2.25} /> Menunggu
           </span>
         );
-      case "Menunggu Pembatalan":
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-white text-[#4B5563] border border-dashed border-[#9CA3AF]">
-            <AlertCircle className="w-3.5 h-3.5" strokeWidth={2.25} /> Menunggu
-            Pembatalan
-          </span>
-        );
-      case "Menunggu Reschedule":
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-white text-[#111111] border border-dashed border-[#111111]">
-            <Calendar className="w-3.5 h-3.5" strokeWidth={2.25} /> Menunggu
-            Reschedule
-          </span>
-        );
-      case "Dikonfirmasi":
+      case "Diproses":
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-[#111111]/10 text-[#111111] border border-[#111111]/30">
-            <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={2.25} />{" "}
-            Dikonfirmasi
-          </span>
-        );
-      case "Sedang Dikerjakan":
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-[#111111] text-white border border-[#111111]">
             <Wrench
-              className="w-3.5 h-3.5 animate-spin"
+              className="w-3.5 h-3.5"
               strokeWidth={2.25}
             />{" "}
             Sedang Dikerjakan
@@ -275,11 +231,10 @@ export default function UserDashboard() {
             <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={2.25} /> Selesai
           </span>
         );
-      case "Dibatalkan":
-      case "Cancelled":
+      case "Batal":
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-[#F1F1F1] text-[#9CA3AF] border border-[#E5E5E5]">
-            <XCircle className="w-3.5 h-3.5" strokeWidth={2.25} /> Dibatalkan
+            <XCircle className="w-3.5 h-3.5" strokeWidth={2.25} /> Batal
           </span>
         );
       default:
@@ -367,7 +322,7 @@ export default function UserDashboard() {
                 <div className="flex flex-col md:flex-row justify-between gap-6 pt-5 items-start md:items-center">
                   <div className="space-y-2">
                     <h3 className="text-xl font-semibold tracking-tight text-[#111111]">
-                      {booking.service_type}
+                      {booking.service_name}
                     </h3>
                     <div className="flex items-center gap-3 text-xs text-[#4B5563]">
                       <span className="flex items-center gap-1.5 font-medium bg-[#F1F1F1] px-3 py-1.5 rounded-xl border border-[#E5E5E5]">
@@ -397,8 +352,7 @@ export default function UserDashboard() {
                       </p>
                     </div>
 
-                    {(booking.status === "Pending" ||
-                      booking.status === "Dikonfirmasi") && (
+                    {booking.status === "Menunggu" && (
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => handleRescheduleBooking(booking.id)}
@@ -421,7 +375,7 @@ export default function UserDashboard() {
                   </div>
                 </div>
 
-                {booking.status === "Sedang Dikerjakan" && (
+                {booking.status === "Diproses" && (
                   <div className="mt-5 pt-4 border-t border-[#E5E5E5] flex items-center gap-2 text-[#111111] text-xs font-medium animate-pulse">
                     <Wrench className="w-4 h-4 animate-spin" /> Mekanik sedang
                     menangani perbaikan kendaraanmu di bengkel.

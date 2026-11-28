@@ -1,6 +1,79 @@
 import db from "../../shared/config/db.js";
 import { sendWhatsAppNotification } from "../../shared/utils/fonnte.js";
 import { generateBookingCode } from "../../shared/utils/helpers.js";
+import {
+  getDayName,
+  getHourlySlots,
+  getTimeInMinutes,
+  isBookableDate,
+  isBookableDateTime,
+} from "./bookingRules.js";
+
+const ACTIVE_BOOKING_STATUSES = ["Menunggu", "Diproses"];
+
+const validateAndLockSlot = async (
+  connection,
+  bengkelId,
+  bookingDate,
+  bookingTime,
+  excludeBookingId = null,
+) => {
+  const dayName = getDayName(bookingDate);
+  const requestedMinutes = getTimeInMinutes(bookingTime);
+  if (!isBookableDateTime(bookingDate, bookingTime)) {
+    return {
+      status: 400,
+      message: requestedMinutes === null
+        ? "Format jam booking tidak valid."
+        : "Tanggal atau jam booking sudah lewat atau tidak valid.",
+    };
+  }
+
+  const [schedules] = await connection.query(
+    "SELECT open_time, close_time, is_closed, slot_capacity FROM schedules WHERE bengkel_id = ? AND day_name = ? FOR UPDATE",
+    [bengkelId, dayName],
+  );
+  const schedule = schedules[0];
+  if (!schedule || schedule.is_closed) {
+    return { status: 400, message: "Bengkel tutup pada tanggal tersebut." };
+  }
+
+  const slots = getHourlySlots(schedule.open_time, schedule.close_time);
+  const requestedTime = `${String(Math.floor(requestedMinutes / 60)).padStart(2, "0")}:${String(requestedMinutes % 60).padStart(2, "0")}`;
+  if (!slots.includes(requestedTime)) {
+    return {
+      status: 400,
+      message: "Pilih slot satu jam yang tersedia pada jam operasional bengkel.",
+    };
+  }
+
+  const conditions = [
+    "bengkel_id = ?",
+    "booking_date = ?",
+    "booking_time = ?",
+    "status IN (?, ?)",
+  ];
+  const params = [
+    bengkelId,
+    bookingDate,
+    requestedTime,
+    ...ACTIVE_BOOKING_STATUSES,
+  ];
+  if (excludeBookingId !== null) {
+    conditions.push("id != ?");
+    params.push(excludeBookingId);
+  }
+
+  const [occupied] = await connection.query(
+    `SELECT id FROM bookings WHERE ${conditions.join(" AND ")} FOR UPDATE`,
+    params,
+  );
+  if (occupied.length >= Number(schedule.slot_capacity || 3)) {
+    return { status: 409, message: "Slot pada jam tersebut sudah penuh." };
+  }
+
+  return { bookingTime: requestedTime };
+};
 
 // ==========================================
 // 1. GET: Ambil & Cari Data Booking (dengan Pagination)
@@ -12,11 +85,35 @@ export const getAllBookings = async (req, res, next) => {
     const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
     const offset = (pageNum - 1) * limitNum;
 
+    const filters = [];
+    const filterParams = [];
+    if (req.user.role === "pelanggan") {
+      filters.push("b.user_id = ?");
+      filterParams.push(req.user.id);
+    } else if (req.user.role === "admin_bengkel") {
+      if (!req.user.bengkel_id) {
+        return res.status(403).json({ success: false, message: "Akun admin belum terhubung ke bengkel." });
+      }
+      filters.push("b.bengkel_id = ?");
+      filterParams.push(req.user.bengkel_id);
+    } else if (req.user.role === "superadmin") {
+      if (user_id) {
+        filters.push("b.user_id = ?");
+        filterParams.push(user_id);
+      }
+      if (bengkel_id) {
+        filters.push("b.bengkel_id = ?");
+        filterParams.push(bengkel_id);
+      }
+    } else {
+      return res.status(403).json({ success: false, message: "Role tidak diizinkan." });
+    }
+
     let countQuery = `
       SELECT COUNT(*) as total
       FROM bookings b
       JOIN users u ON b.user_id = u.id
-      WHERE 1=1
+      WHERE 1=1 ${filters.length ? `AND ${filters.join(" AND ")}` : ""}
     `;
     let query = `
       SELECT b.id, b.booking_date, b.booking_time, b.booking_code, b.status, b.created_at,
@@ -29,23 +126,11 @@ export const getAllBookings = async (req, res, next) => {
       JOIN vehicles v ON b.vehicle_id = v.id
       JOIN services s ON b.service_id = s.id
       JOIN bengkels bk ON b.bengkel_id = bk.id
-      WHERE 1=1
+      WHERE 1=1 ${filters.length ? `AND ${filters.join(" AND ")}` : ""}
     `;
-    let params = [];
-    let countParams = [];
+    const params = [...filterParams];
+    const countParams = [...filterParams];
 
-    if (user_id) {
-      query += " AND b.user_id = ?";
-      countQuery += " AND b.user_id = ?";
-      params.push(user_id);
-      countParams.push(user_id);
-    }
-    if (bengkel_id) {
-      query += " AND b.bengkel_id = ?";
-      countQuery += " AND b.bengkel_id = ?";
-      params.push(bengkel_id);
-      countParams.push(bengkel_id);
-    }
     if (search) {
       query += " AND (b.booking_code LIKE ? OR u.name LIKE ?)";
       countQuery += " AND (b.booking_code LIKE ? OR u.name LIKE ?)";
@@ -75,16 +160,74 @@ export const getAllBookings = async (req, res, next) => {
   }
 };
 
+export const getAvailableSlots = async (req, res, next) => {
+  try {
+    const { bengkel_id, date } = req.query;
+    if (!bengkel_id || !isBookableDate(date)) {
+      return res.status(400).json({
+        success: false,
+        message: "Bengkel dan tanggal booking yang valid wajib diisi.",
+      });
+    }
+
+    const dayName = getDayName(date);
+    const [schedules] = await db.query(
+      "SELECT open_time, close_time, is_closed, slot_capacity FROM schedules WHERE bengkel_id = ? AND day_name = ?",
+      [bengkel_id, dayName],
+    );
+    const schedule = schedules[0];
+    if (!schedule || schedule.is_closed) {
+      return res.status(200).json({ success: true, data: [] });
+    }
+
+    const now = new Date();
+    const slots = getHourlySlots(schedule.open_time, schedule.close_time).filter(
+      (time) => isBookableDateTime(date, time, now),
+    );
+    const [bookings] = await db.query(
+      "SELECT booking_time, COUNT(*) AS total FROM bookings WHERE bengkel_id = ? AND booking_date = ? AND status IN (?, ?) GROUP BY booking_time",
+      [bengkel_id, date, ...ACTIVE_BOOKING_STATUSES],
+    );
+    const bookedByTime = new Map(
+      bookings.map((booking) => [
+        String(booking.booking_time).slice(0, 5),
+        Number(booking.total),
+      ]),
+    );
+    const capacity = Number(schedule.slot_capacity || 3);
+
+    return res.status(200).json({
+      success: true,
+      data: slots.map((time) => {
+        const booked = bookedByTime.get(time) || 0;
+        return {
+          time,
+          capacity,
+          booked,
+          available: Math.max(0, capacity - booked),
+        };
+      }),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // ==========================================
 // 2. POST: Membuat Booking Baru (+ Notifikasi WA)
 // ==========================================
 export const createBooking = async (req, res, next) => {
   const connection = await db.getConnection();
+  let transactionStarted = false;
+  let customer = null;
+  let bengkelName = null;
+  let admins = [];
+  let bookingCode = null;
   try {
     await connection.beginTransaction();
+    transactionStarted = true;
 
     const {
-      user_id,
       bengkel_id,
       vehicle_id,
       service_id,
@@ -94,20 +237,64 @@ export const createBooking = async (req, res, next) => {
       license_plate,
     } = req.body;
 
-    if (!user_id || !bengkel_id || !service_id || !booking_date || !booking_time) {
+    if (!bengkel_id || !service_id || !booking_date || !booking_time) {
       await connection.rollback();
-      connection.release();
+      transactionStarted = false;
       return res
         .status(400)
         .json({ success: false, message: "Semua data booking wajib diisi!" });
     }
 
+    const userId = req.user.id;
+    const [users] = await connection.query(
+      "SELECT id, name, whatsapp FROM users WHERE id = ? AND role = 'pelanggan'",
+      [userId],
+    );
+    if (!users.length) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(404).json({ success: false, message: "Pelanggan tidak ditemukan." });
+    }
+    customer = users[0];
+
+    const [services] = await connection.query(
+      "SELECT id FROM services WHERE id = ? AND bengkel_id = ?",
+      [service_id, bengkel_id],
+    );
+    if (!services.length) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(400).json({ success: false, message: "Layanan tidak tersedia di bengkel ini." });
+    }
+
+    const slot = await validateAndLockSlot(
+      connection,
+      bengkel_id,
+      booking_date,
+      booking_time,
+    );
+    if (slot.status) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(slot.status).json({ success: false, message: slot.message });
+    }
+
     let resolvedVehicleId = vehicle_id;
 
-    if (!resolvedVehicleId) {
+    if (resolvedVehicleId) {
+      const [vehicles] = await connection.query(
+        "SELECT id FROM vehicles WHERE id = ? AND user_id = ?",
+        [resolvedVehicleId, userId],
+      );
+      if (!vehicles.length) {
+        await connection.rollback();
+        transactionStarted = false;
+        return res.status(400).json({ success: false, message: "Kendaraan tidak valid." });
+      }
+    } else {
       if (!vehicle_name || !license_plate) {
         await connection.rollback();
-        connection.release();
+        transactionStarted = false;
         return res.status(400).json({
           success: false,
           message: "Data kendaraan wajib diisi: nama kendaraan dan plat nomor.",
@@ -119,7 +306,7 @@ export const createBooking = async (req, res, next) => {
 
       const [existingVehicle] = await connection.query(
         "SELECT id FROM vehicles WHERE user_id = ? AND license_plate = ? LIMIT 1",
-        [user_id, normalizedPlate],
+        [userId, normalizedPlate],
       );
 
       if (existingVehicle.length > 0) {
@@ -127,72 +314,138 @@ export const createBooking = async (req, res, next) => {
       } else {
         const [vehicleResult] = await connection.query(
           "INSERT INTO vehicles (user_id, vehicle_name, license_plate) VALUES (?, ?, ?)",
-          [user_id, normalizedVehicleName, normalizedPlate],
+          [userId, normalizedVehicleName, normalizedPlate],
         );
         resolvedVehicleId = vehicleResult.insertId;
       }
     }
 
-    const booking_code = generateBookingCode();
+    bookingCode = generateBookingCode();
 
     await connection.query(
       "INSERT INTO bookings (user_id, bengkel_id, vehicle_id, service_id, booking_date, booking_time, booking_code, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'Menunggu')",
       [
-        user_id,
+        userId,
         bengkel_id,
         resolvedVehicleId,
         service_id,
         booking_date,
-        booking_time,
-        booking_code,
+        slot.bookingTime,
+        bookingCode,
       ],
     );
 
-    await connection.commit();
-    connection.release();
-
-    const [userData] = await db.query(
-      "SELECT whatsapp, name FROM users WHERE id = ?",
-      [user_id],
-    );
-    const [bengkelData] = await db.query(
+    const [bengkels] = await connection.query(
       "SELECT name FROM bengkels WHERE id = ?",
       [bengkel_id],
     );
-    const [adminData] = await db.query(
-      "SELECT whatsapp, name FROM users WHERE role = 'admin_bengkel' AND bengkel_id = ?",
+    bengkelName = bengkels[0]?.name || "Bengkel";
+    const [adminRows] = await connection.query(
+      "SELECT whatsapp FROM users WHERE role = 'admin_bengkel' AND bengkel_id = ?",
       [bengkel_id],
     );
+    admins = adminRows;
 
-    if (userData.length > 0) {
-      const customer = userData[0];
-      const bengkelName =
-        bengkelData.length > 0 ? bengkelData[0].name : "Apex Garage";
-
-      const message = `Halo Kak *${customer.name}*,\n\nTerima kasih telah melakukan booking servis di *${bengkelName}*.\n\nDetail Booking:\n- Kode Booking: *${booking_code}*\n- Tanggal: ${booking_date}\n- Jam: ${booking_time}\n- Status: Menunggu Konfirmasi\n\nSilakan datang tepat waktu ya!`;
-
-      sendWhatsAppNotification(customer.whatsapp, message).catch(() => {});
-    }
-
-    if (adminData.length > 0) {
-      const adminMessage = `📌 Booking baru masuk!\n\nKode Booking: *${booking_code}*\nPelanggan: *${userData[0]?.name || "Pelanggan"}*\nTanggal: ${booking_date}\nJam: ${booking_time}\n\nSegera lakukan konfirmasi dan persiapan servis.`;
-
-      for (const admin of adminData) {
-        if (admin.whatsapp) {
-          sendWhatsAppNotification(admin.whatsapp, adminMessage).catch(() => {});
-        }
+    await connection.commit();
+    transactionStarted = false;
+    const message = `Halo Kak *${customer.name}*,\n\nTerima kasih telah melakukan booking servis di *${bengkelName}*.\n\nDetail Booking:\n- Kode Booking: *${bookingCode}*\n- Tanggal: ${booking_date}\n- Jam: ${slot.bookingTime}\n- Status: Menunggu Konfirmasi\n\nSilakan datang tepat waktu ya!`;
+    sendWhatsAppNotification(customer.whatsapp, message).catch((error) =>
+      console.error("Gagal mengirim notifikasi booking pelanggan:", error.message),
+    );
+    const adminMessage = `📌 Booking baru masuk!\n\nKode Booking: *${bookingCode}*\nPelanggan: *${customer.name}*\nTanggal: ${booking_date}\nJam: ${slot.bookingTime}\n\nSegera lakukan konfirmasi dan persiapan servis.`;
+    for (const admin of admins) {
+      if (admin.whatsapp) {
+        sendWhatsAppNotification(admin.whatsapp, adminMessage).catch((error) =>
+          console.error("Gagal mengirim notifikasi booking admin:", error.message),
+        );
       }
     }
-
     return res.status(201).json({
       success: true,
       message: "Booking berhasil dibuat!",
-      booking_code,
+      booking_code: bookingCode,
     });
   } catch (error) {
-    await connection.rollback();
-    connection.release();
+    if (transactionStarted) await connection.rollback();
     next(error);
+  } finally {
+    connection.release();
+  }
+};
+
+export const cancelOwnBooking = async (req, res, next) => {
+  try {
+    const bookingId = req.params.id || req.body.booking_id;
+    if (!bookingId) {
+      return res.status(400).json({ success: false, message: "ID booking wajib diisi." });
+    }
+    const [result] = await db.query(
+      "UPDATE bookings SET status = 'Batal' WHERE id = ? AND user_id = ? AND status = 'Menunggu'",
+      [bookingId, req.user.id],
+    );
+    if (result.affectedRows === 0) {
+      return res.status(409).json({
+        success: false,
+        message: "Booking tidak ditemukan atau sudah tidak dapat dibatalkan.",
+      });
+    }
+    return res.status(200).json({ success: true, message: "Booking berhasil dibatalkan." });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const rescheduleOwnBooking = async (req, res, next) => {
+  const bookingId = req.params.id || req.body.booking_id;
+  if (!bookingId) {
+    return res.status(400).json({ success: false, message: "ID booking wajib diisi." });
+  }
+  const connection = await db.getConnection();
+  let transactionStarted = false;
+  try {
+    await connection.beginTransaction();
+    transactionStarted = true;
+    const [bookings] = await connection.query(
+      "SELECT id, bengkel_id, status FROM bookings WHERE id = ? AND user_id = ? FOR UPDATE",
+      [bookingId, req.user.id],
+    );
+    const booking = bookings[0];
+    if (!booking || booking.status !== "Menunggu") {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(409).json({
+        success: false,
+        message: "Hanya booking berstatus Menunggu yang dapat diubah jadwalnya.",
+      });
+    }
+
+    const bookingDate = req.body.booking_date || req.body.new_date;
+    const bookingTime = req.body.booking_time || req.body.new_time;
+    const slot = await validateAndLockSlot(
+      connection,
+      booking.bengkel_id,
+      bookingDate,
+      bookingTime,
+      booking.id,
+    );
+    if (slot.status) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(slot.status).json({ success: false, message: slot.message });
+    }
+
+    await connection.query(
+      "UPDATE bookings SET booking_date = ?, booking_time = ? WHERE id = ? AND user_id = ? AND status = 'Menunggu'",
+      [bookingDate, slot.bookingTime, booking.id, req.user.id],
+    );
+    await connection.commit();
+    transactionStarted = false;
+    return res.status(200).json({ success: true, message: "Jadwal booking berhasil diperbarui." });
+  } catch (error) {
+    if (transactionStarted) await connection.rollback();
+    next(error);
+  } finally {
+    connection.release();
   }
 };
 
@@ -212,9 +465,13 @@ export const updateStatus = async (req, res, next) => {
       });
     }
 
+    const branchFilter = req.user.role === "admin_bengkel" ? " AND bengkel_id = ?" : "";
+    const selectParams = req.user.role === "admin_bengkel"
+      ? [id, req.user.bengkel_id]
+      : [id];
     const [existing] = await db.query(
-      "SELECT id FROM bookings WHERE id = ?",
-      [id],
+      `SELECT id, status FROM bookings WHERE id = ?${branchFilter}`,
+      selectParams,
     );
     if (existing.length === 0) {
       return res.status(404).json({
@@ -223,7 +480,31 @@ export const updateStatus = async (req, res, next) => {
       });
     }
 
-    await db.query("UPDATE bookings SET status = ? WHERE id = ?", [status, id]);
+    const transitions = {
+      Menunggu: ["Diproses", "Batal"],
+      Diproses: ["Selesai", "Batal"],
+      Selesai: [],
+      Batal: [],
+    };
+    if (!transitions[existing[0].status]?.includes(status)) {
+      return res.status(409).json({
+        success: false,
+        message: `Status ${existing[0].status} tidak dapat diubah menjadi ${status}.`,
+      });
+    }
+
+    const [updateResult] = await db.query(
+      `UPDATE bookings SET status = ? WHERE id = ? AND status = ?${branchFilter}`,
+      req.user.role === "admin_bengkel"
+        ? [status, id, existing[0].status, req.user.bengkel_id]
+        : [status, id, existing[0].status],
+    );
+    if (updateResult.affectedRows === 0) {
+      return res.status(409).json({
+        success: false,
+        message: "Status booking berubah bersamaan. Muat ulang dan coba lagi.",
+      });
+    }
 
     const [bookingDetails] = await db.query(
       `
@@ -249,7 +530,9 @@ export const updateStatus = async (req, res, next) => {
 
       const message = `Halo *${item.customer_name}*,\n\n${statusMessage}`;
 
-      sendWhatsAppNotification(item.whatsapp, message).catch(() => {});
+      sendWhatsAppNotification(item.whatsapp, message).catch((error) =>
+        console.error("Gagal mengirim notifikasi perubahan status:", error.message),
+      );
     }
 
     return res.status(200).json({
@@ -267,10 +550,13 @@ export const updateStatus = async (req, res, next) => {
 export const deleteBooking = async (req, res, next) => {
   try {
     const { id } = req.params;
-
+    const branchFilter = req.user.role === "admin_bengkel" ? " AND bengkel_id = ?" : "";
+    const params = req.user.role === "admin_bengkel"
+      ? [id, req.user.bengkel_id]
+      : [id];
     const [existing] = await db.query(
-      "SELECT id FROM bookings WHERE id = ?",
-      [id],
+      `SELECT id FROM bookings WHERE id = ?${branchFilter}`,
+      params,
     );
     if (existing.length === 0) {
       return res.status(404).json({
@@ -279,7 +565,12 @@ export const deleteBooking = async (req, res, next) => {
       });
     }
 
-    await db.query("DELETE FROM bookings WHERE id = ?", [id]);
+    await db.query(
+      `DELETE FROM bookings WHERE id = ?${branchFilter}`,
+      req.user.role === "admin_bengkel"
+        ? [id, req.user.bengkel_id]
+        : [id],
+    );
 
     return res
       .status(200)

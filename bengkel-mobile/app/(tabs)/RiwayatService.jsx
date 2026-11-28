@@ -103,7 +103,7 @@ export default function RiwayatServisScreen() {
 
     const interval = setInterval(() => {
       fetchBookings(user.id);
-    }, 3000);
+    }, 30000);
 
     return () => clearInterval(interval);
   }, [user]);
