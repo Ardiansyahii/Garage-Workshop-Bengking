@@ -1,12 +1,18 @@
 import db from "../../shared/config/db.js";
-import bcrypt from "bcryptjs";
+import { hashPassword, validatePassword } from "../../shared/utils/helpers.js";
 
 async function createSuperadmin() {
   try {
-    const name = "Superadmin1";
-    const whatsapp = "6281234567890"; // Ganti dengan nomor WhatsApp kamu
-    const password = "SuperAdmin123!";
+    const { SUPERADMIN_NAME: name, SUPERADMIN_WHATSAPP: whatsapp, SUPERADMIN_PASSWORD: password } = process.env;
     const role = "superadmin";
+
+    if (!name || !whatsapp || !password) {
+      throw new Error(
+        "Set SUPERADMIN_NAME, SUPERADMIN_WHATSAPP, dan SUPERADMIN_PASSWORD sebelum menjalankan seed.",
+      );
+    }
+    const passwordCheck = validatePassword(password);
+    if (!passwordCheck.valid) throw new Error(passwordCheck.message);
 
     console.log("Memeriksa akun Superadmin...");
 
@@ -22,8 +28,7 @@ async function createSuperadmin() {
     }
 
     // Hash password
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
+    const hashedPassword = await hashPassword(password);
 
     // Insert akun Superadmin
     await db.query(
@@ -37,12 +42,12 @@ async function createSuperadmin() {
     console.log("================================");
     console.log("Nama     :", name);
     console.log("WhatsApp :", whatsapp);
-    console.log("Password :", password);
     console.log("Role     :", role);
     console.log("================================");
 
   } catch (error) {
     console.error("Gagal membuat Superadmin:", error.message);
+    process.exitCode = 1;
   } finally {
     if (typeof db.end === "function") {
       await db.end();
