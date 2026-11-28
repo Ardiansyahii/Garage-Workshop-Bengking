@@ -29,6 +29,15 @@ import {
   Activity,
 } from "lucide-react";
 
+const escapeHtml = (value) =>
+  String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]);
+
 export default function SuperadminDashboard() {
   const router = useRouter();
   const [user, setUser] = useState(null);
@@ -106,6 +115,8 @@ export default function SuperadminDashboard() {
       return;
     }
 
+    // Restore the browser session after hydration to keep server and client markup aligned.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setUser(parsedUser);
     fetchBengkels();
     fetchCustomers();
@@ -117,25 +128,31 @@ export default function SuperadminDashboard() {
 
   const handleLogout = async () => {
     try {
-      await fetch("/api/auth/logout", {
+      const response = await fetch("/api/auth/logout", {
         method: "POST",
         credentials: "same-origin",
       });
-    } catch {
-      // ignore
+      if (!response.ok) throw new Error("Server gagal mengakhiri sesi.");
+      localStorage.removeItem("user");
+      window.location.replace("/login");
+    } catch (error) {
+      Swal.fire({
+        icon: "error",
+        title: "Logout gagal",
+        text: error.message || "Silakan coba lagi.",
+        background: "#09090b",
+        color: "#f4f4f5",
+      });
     }
-    localStorage.removeItem("user");
-    document.cookie = "user_role=; path=/; max-age=0";
-    window.location.replace("/login");
   };
 
   // ==========================================
   // FUNGSI CRUD (TETAP SAMA 100%)
   // ==========================================
-  const fetchBengkels = async () => {
-    const data = await fetchWithAuth(`/api/bengkels`);
+  async function fetchBengkels() {
+    const data = await fetchWithAuth(`/api/bengkels?limit=100`);
     if (data?.success) setBengkels(data.data || []);
-  };
+  }
 
   const handleAddBengkel = async (e) => {
     e.preventDefault();
@@ -188,13 +205,13 @@ export default function SuperadminDashboard() {
           const statusText = item.is_closed
             ? '<span style="color: #ef4444; font-weight: bold; padding: 2px 6px; background: rgba(239, 68, 68, 0.1); border-radius: 4px;">LIBUR</span>'
             : `<span style="color: #a1a1aa; font-family: monospace;">${item.open_time.substring(0, 5)} - ${item.close_time.substring(0, 5)}</span>`;
-          htmlContent += `<tr style="border-bottom: 1px solid #27272a;"><td style="padding: 10px 0; font-weight: bold; color: #fff;">${item.day_name}</td><td style="padding: 10px 0; text-align: right;">${statusText}</td></tr>`;
+          htmlContent += `<tr style="border-bottom: 1px solid #27272a;"><td style="padding: 10px 0; font-weight: bold; color: #fff;">${escapeHtml(item.day_name)}</td><td style="padding: 10px 0; text-align: right;">${statusText}</td></tr>`;
         });
         htmlContent += "</table>";
       }
       htmlContent += "</div>";
       Swal.fire({
-        title: `Jadwal ${bengkelName}`,
+        title: `Jadwal ${escapeHtml(bengkelName)}`,
         html: htmlContent,
         background: "#18181b",
         color: "#f4f4f5",
@@ -213,10 +230,10 @@ export default function SuperadminDashboard() {
     }
   };
 
-  const fetchCustomers = async () => {
-    const data = await fetchWithAuth(`/api/users`);
+  async function fetchCustomers() {
+    const data = await fetchWithAuth(`/api/users?limit=100`);
     if (data?.success) setCustomers(data.data || []);
-  };
+  }
 
   const handleAddCustomer = async (e) => {
     e.preventDefault();
@@ -255,10 +272,10 @@ export default function SuperadminDashboard() {
     }
   };
 
-  const fetchVehicles = async () => {
-    const data = await fetchWithAuth(`/api/vehicles`);
+  async function fetchVehicles() {
+    const data = await fetchWithAuth(`/api/vehicles?limit=100`);
     if (data?.success) setVehicles(data.data || []);
-  };
+  }
 
   const handleDeleteVehicle = async (id) => {
     const confirm = await Swal.fire({
@@ -277,10 +294,10 @@ export default function SuperadminDashboard() {
     }
   };
 
-  const fetchAdminBengkels = async () => {
-    const data = await fetchWithAuth(`/api/admin-bengkel`);
+  async function fetchAdminBengkels() {
+    const data = await fetchWithAuth(`/api/admin-bengkel?limit=100`);
     if (data?.success) setAdminBengkels(data.data || []);
-  };
+  }
 
   const handleSubmitAdmin = async (e) => {
     e.preventDefault();
@@ -355,10 +372,10 @@ export default function SuperadminDashboard() {
     }
   };
 
-  const fetchBookings = async () => {
-    const data = await fetchWithAuth(`/api/superadmin-bookings`);
+  async function fetchBookings() {
+    const data = await fetchWithAuth(`/api/superadmin-bookings?limit=100`);
     if (data?.success) setBookings(data.data || []);
-  };
+  }
 
   const handleUpdateStatusBooking = async (id, newStatus) => {
     const data = await fetchWithAuth(`/api/superadmin-bookings/${id}`, {
@@ -385,14 +402,14 @@ export default function SuperadminDashboard() {
     }
   };
 
-  const fetchMitraRequests = async () => {
+  async function fetchMitraRequests() {
     try {
-      const data = await fetchWithAuth(`/api/register-mitra/requests`);
+      const data = await fetchWithAuth(`/api/register-mitra/requests?limit=100`);
       if (data?.success) setMitraRequests(data.data || []);
     } catch (error) {
       console.error("Gagal memuat request mitra", error);
     }
-  };
+  }
 
   const handleApproveMitra = async (id, bengkelName) => {
     const confirm = await Swal.fire({
