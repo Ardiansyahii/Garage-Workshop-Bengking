@@ -73,7 +73,10 @@ export default function LoginScreen() {
     try {
       const res = await fetch(`${API_URL}/api/auth/login`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Client-Platform": "mobile",
+        },
         body: JSON.stringify(formData),
       });
 

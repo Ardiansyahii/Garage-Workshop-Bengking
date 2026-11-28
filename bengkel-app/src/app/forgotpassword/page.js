@@ -15,14 +15,8 @@ import {
   Loader2,
 } from "lucide-react";
 
-// Samakan dengan base URL API di halaman Login/Register web kamu.
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
-
-// Endpoint yang diasumsikan ada di backend (sama seperti versi mobile):
-//   POST /api/auth/request-reset-otp { whatsapp }                -> kirim OTP
-//   POST /api/auth/reset-password    { whatsapp, otp, password } -> ganti password
 const ROUTES = { login: "/login" };
-const OTP_LENGTH = 4;
+const OTP_LENGTH = 6;
 
 const cx = (...c) => c.filter(Boolean).join(" ");
 
@@ -88,7 +82,7 @@ export default function ForgotPasswordPage() {
 
   // STEP 1: minta OTP dikirim ke WhatsApp
   const requestOtp = async () => {
-    const res = await fetch(`${API_URL}/api/auth/request-reset-otp`, {
+    const res = await fetch("/api/auth/request-reset-otp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ whatsapp }),
@@ -145,8 +139,8 @@ export default function ForgotPasswordPage() {
   // Verifikasi OTP sebenarnya dilakukan server saat reset-password.
   const handleVerifyOtpStep = (e) => {
     e?.preventDefault();
-    if (!/^[0-9]{4}$/.test(otp.trim())) {
-      setErrors({ otp: "OTP harus terdiri dari 4 angka" });
+    if (!/^[0-9]{6}$/.test(otp.trim())) {
+      setErrors({ otp: "OTP harus terdiri dari 6 angka" });
       return;
     }
     setErrors({});
@@ -168,7 +162,7 @@ export default function ForgotPasswordPage() {
     if (!validatePassword()) return;
     try {
       setIsSubmitting(true);
-      const res = await fetch(`${API_URL}/api/auth/reset-password`, {
+      const res = await fetch("/api/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ whatsapp, otp: otp.trim(), password }),
@@ -198,7 +192,7 @@ export default function ForgotPasswordPage() {
   }
 
   const subtitle = otpSent
-    ? "Masukkan 4 digit kode OTP yang dikirim ke WhatsApp Anda."
+    ? "Masukkan 6 digit kode OTP yang dikirim ke WhatsApp Anda."
     : "Jangan khawatir! Masukkan nomor WhatsApp yang terdaftar. Kami akan mengirimkan kode OTP untuk membantu Anda mengatur ulang kata sandi.";
 
   return (
@@ -524,7 +518,7 @@ function OtpBoxInput({ value, onChange, error, disabled }) {
   };
 
   return (
-    <div className="my-1 flex justify-center gap-[clamp(8px,3vw,12px)]">
+    <div className="my-1 flex justify-center gap-2">
       {digits.map((digit, i) => (
         <input
           key={i}
@@ -542,7 +536,7 @@ function OtpBoxInput({ value, onChange, error, disabled }) {
           aria-label={`Digit OTP ${i + 1}`}
           disabled={disabled}
           className={cx(
-            "h-[60px] w-14 min-w-0 flex-[0_1_56px] rounded-2xl border-[1.5px] p-0 text-center text-[22px] font-bold",
+            "h-14 w-10 min-w-0 flex-[0_1_40px] rounded-2xl border-[1.5px] p-0 text-center text-[22px] font-bold",
             "text-zinc-900 outline-none transition-colors focus:border-zinc-900 focus:bg-white",
             error
               ? "border-red-600 bg-red-50"

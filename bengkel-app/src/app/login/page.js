@@ -41,15 +41,12 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/auth/login`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(formData),
-          credentials: "include",
-        },
-      );
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+        credentials: "same-origin",
+      });
 
       const data = await res.json();
 
@@ -57,9 +54,6 @@ export default function LoginPage() {
         // 1. Simpan sesi ke localStorage
         localStorage.setItem("user", JSON.stringify(data.user));
         localStorage.setItem("user_session", JSON.stringify(data.user));
-        localStorage.setItem("auth_token", data.token);
-        document.cookie = `user_role=${data.role}; path=/; max-age=86400`;
-
         Swal.fire({
           icon: "success",
           title: "Akses Diberikan",

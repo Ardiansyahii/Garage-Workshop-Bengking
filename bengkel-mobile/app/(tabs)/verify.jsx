@@ -199,7 +199,7 @@ export default function VerifyScreen() {
               <Text style={styles.heroTitle}>Verify Your Account</Text>
               <Text style={styles.heroSubtitle}>
                 Kami telah mengirimkan kode verifikasi ke nomor WhatsApp Anda.
-                Silakan periksa pesan masuk dan masukkan 4 digit kode untuk
+                Silakan periksa pesan masuk dan masukkan 6 digit kode untuk
                 melanjutkan.
               </Text>
             </Animated.View>
@@ -236,7 +236,7 @@ export default function VerifyScreen() {
               {/* KODE OTP - 4 kotak terpisah */}
               <View style={styles.inputGroup}>
                 <Text style={[styles.inputLabel, { textAlign: "center" }]}>
-                  Kode OTP (4 digit)
+                  Kode OTP (6 digit)
                 </Text>
                 <View style={styles.otpBoxRow}>
                   {otpDigits.map((digit, index) => (
@@ -249,7 +249,7 @@ export default function VerifyScreen() {
                         focusedOtp === index ? styles.otpBoxFocused : null,
                       ]}
                       keyboardType="number-pad"
-                      maxLength={1}
+                      maxLength={6}
                       value={digit}
                       onChangeText={(text) => handleOtpChange(text, index)}
                       onKeyPress={(e) => handleOtpKeyPress(e, index)}

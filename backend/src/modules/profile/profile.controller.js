@@ -103,8 +103,35 @@ const updateProfile = async (req, res, next, successMessage) => {
   }
 };
 
-export const updateUserProfile = (req, res, next) =>
-  updateProfile(req, res, next, "Profil pelanggan berhasil diperbarui!");
+export const updateUserProfile = async (req, res, next) => {
+  try {
+    const name = typeof req.body.name === "string" ? req.body.name.trim() : "";
+    if (!name) {
+      return res.status(400).json({
+        success: false,
+        message: "Nama wajib diisi.",
+      });
+    }
+
+    if (req.body.whatsapp || req.body.password) {
+      return res.status(400).json({
+        success: false,
+        message: "Perubahan WhatsApp atau password harus melalui verifikasi OTP.",
+      });
+    }
+
+    await db.query("UPDATE users SET name = ? WHERE id = ?", [
+      name,
+      req.user.id,
+    ]);
+    return res.status(200).json({
+      success: true,
+      message: "Profil pelanggan berhasil diperbarui!",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
 
 export const updateAdminProfile = (req, res, next) =>
   updateProfile(req, res, next, "Profil Admin berhasil diperbarui!");

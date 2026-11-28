@@ -16,7 +16,7 @@ app.use(
   cors({
     origin: corsOrigin.split(","),
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Client-Platform"],
     credentials: true,
   }),
 );
@@ -69,6 +69,7 @@ import profileRoutes from "./modules/profile/profile.routes.js";
 app.use("/api/auth", authRoutes);
 app.use("/api/services", servicesRoutes);
 app.use("/api/bookings", bookingsRoutes);
+app.use("/api/booking", bookingsRoutes);
 app.use("/api/bengkels", bengkelsRoutes);
 app.use("/api/vehicles", vehiclesRoutes);
 app.use("/api/users", usersRoutes);

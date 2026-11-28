@@ -5,11 +5,8 @@ import { useRouter } from 'next/navigation';
 import CustomerNavbar from '../../components/CustomerNavbar';
 import { LogOut, User, Phone, Lock, Edit3, X, Eye, EyeOff, Check, ShieldCheck } from 'lucide-react';
 
-const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-const API_BASE_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl}/api`;
-const OTP_LENGTH = 4;
-
-const getToken = () => localStorage.getItem('auth_token') || localStorage.getItem('token');
+const API_BASE_URL = '/api';
+const OTP_LENGTH = 6;
 
 const getInitials = (name) => {
   if (!name) return '?';
@@ -105,7 +102,7 @@ function OtpInput({ value, onChange, error, disabled }) {
   };
 
   return (
-    <div className="flex justify-center gap-3">
+    <div className="flex justify-center gap-2">
       {digits.map((d, i) => (
         <input
           key={i}
@@ -117,7 +114,7 @@ function OtpInput({ value, onChange, error, disabled }) {
           onFocus={(e) => e.target.select()}
           onChange={(e) => handleChange(i, e.target.value)}
           onKeyDown={(e) => handleKeyDown(e, i)}
-          className={`h-[60px] w-14 rounded-2xl border-[1.5px] text-center text-[22px] font-bold text-zinc-900 outline-none ${
+          className={`h-14 w-11 rounded-2xl border-[1.5px] text-center text-[22px] font-bold text-zinc-900 outline-none ${
             error ? 'border-red-600 bg-red-50' : 'border-transparent bg-zinc-100 focus:border-zinc-900 focus:bg-white'
           }`}
         />
@@ -164,16 +161,13 @@ export default function ProfilePage() {
         const stored = localStorage.getItem('user');
         if (stored) setUser(JSON.parse(stored));
 
-        const token = getToken();
-        if (token) {
-          const res = await fetch(`${API_BASE_URL}/users/profile`, {
-            headers: { Authorization: `Bearer ${token}` },
-          });
-          const data = await res.json();
-          if (res.ok && data?.success && data?.user) {
-            setUser(data.user);
-            localStorage.setItem('user', JSON.stringify(data.user));
-          }
+        const res = await fetch(`${API_BASE_URL}/users/profile`, {
+          credentials: 'same-origin',
+        });
+        const data = await res.json();
+        if (res.ok && data?.success && data?.user) {
+          setUser(data.user);
+          localStorage.setItem('user', JSON.stringify(data.user));
         }
       } catch (err) {
         console.warn('Gagal memuat profile dari API, menggunakan data lokal:', err);
@@ -205,7 +199,8 @@ export default function ProfilePage() {
   const requestOtp = async () => {
     const res = await fetch(`${API_BASE_URL}/users/profile/request-update-otp`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
       body: JSON.stringify({
         name: form.name.trim() !== user?.name ? form.name.trim() : undefined,
         password: form.password || undefined,
@@ -253,17 +248,19 @@ export default function ProfilePage() {
     }
   };
 
-  const handleVerify = async () => {
-    if (!/^[0-9]{4}$/.test(form.otp.trim())) {
-      setErrors({ otp: 'OTP harus terdiri dari 4 angka' });
+  const handleVerify = async (otpValue = form.otp) => {
+    const otp = otpValue.trim();
+    if (!/^[0-9]{6}$/.test(otp)) {
+      setErrors({ otp: 'OTP harus terdiri dari 6 angka' });
       return;
     }
     try {
       setVerifying(true);
       const res = await fetch(`${API_BASE_URL}/users/profile`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
-        body: JSON.stringify({ otp: form.otp.trim() }),
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ otp }),
       });
       const data = await res.json();
       if (!res.ok || !data?.success) throw new Error(data?.message || 'Kode OTP tidak valid');
@@ -280,18 +277,22 @@ export default function ProfilePage() {
     }
   };
 
-  // Auto-verify begitu 4 digit terisi
-  useEffect(() => {
-    if (otpOpen && form.otp.length === OTP_LENGTH && !verifying && !resending) handleVerify();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.otp, otpOpen]);
-
   // ---------- Logout ----------
-  const handleLogout = () => {
+  const handleLogout = async () => {
     if (!window.confirm('Apakah Anda yakin ingin keluar dari akun?')) return;
-    ['token', 'auth_token', 'user', 'user_session'].forEach((k) => localStorage.removeItem(k));
-    document.cookie = 'user_role=; path=/; max-age=0';
-    router.replace('/');
+    try {
+      const response = await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
+      if (!response.ok) throw new Error('Server gagal mengakhiri sesi.');
+      ['token', 'auth_token', 'user', 'user_session'].forEach((key) =>
+        localStorage.removeItem(key),
+      );
+      router.replace('/');
+    } catch (error) {
+      showToast(error.message || 'Gagal keluar. Silakan coba lagi.', 'error');
+    }
   };
 
   const pendingLabel =
@@ -411,9 +412,19 @@ export default function ProfilePage() {
             </span>
           )}
           <p className="mb-[18px] text-[13px] leading-relaxed text-zinc-500">
-            Masukkan 4 digit kode OTP yang sudah dikirim ke WhatsApp {user?.whatsapp || 'Anda'}.
+            Masukkan 6 digit kode OTP yang sudah dikirim ke WhatsApp {user?.whatsapp || 'Anda'}.
           </p>
-          <OtpInput value={form.otp} onChange={(v) => setForm((f) => ({ ...f, otp: v }))} error={!!errors.otp} disabled={verifying} />
+          <OtpInput
+            value={form.otp}
+            onChange={(value) => {
+              setForm((current) => ({ ...current, otp: value }));
+              if (value.length === OTP_LENGTH && !verifying && !resending) {
+                handleVerify(value);
+              }
+            }}
+            error={!!errors.otp}
+            disabled={verifying}
+          />
           {errors.otp && <p className="mt-1.5 text-center text-xs text-red-600">{errors.otp}</p>}
 
           <button onClick={handleResend} disabled={resending || verifying} className="mx-auto mb-2 mt-3.5 flex items-center text-[13px] text-zinc-500">

@@ -38,7 +38,7 @@ const ROUTES = {
   login: "/Login",
 };
 
-const OTP_LENGTH = 4;
+const OTP_LENGTH = 6;
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
@@ -120,8 +120,8 @@ export default function ForgotPasswordScreen() {
   // punya satu endpoint reset-password yang menerima whatsapp+otp+password.
   // ---------------------------------------------------------------
   const handleVerifyOtpStep = () => {
-    if (!/^[0-9]{4}$/.test(otp.trim())) {
-      setErrors({ otp: "OTP harus terdiri dari 4 angka" });
+    if (!/^[0-9]{6}$/.test(otp.trim())) {
+      setErrors({ otp: "OTP harus terdiri dari 6 angka" });
       return;
     }
     setErrors({});
@@ -187,7 +187,7 @@ export default function ForgotPasswordScreen() {
   };
 
   const stepSubtitle = otpSent
-    ? "Masukkan 4 digit kode OTP yang dikirim ke WhatsApp Anda."
+    ? "Masukkan 6 digit kode OTP yang dikirim ke WhatsApp Anda."
     : "Jangan khawatir! Masukkan nomor WhatsApp yang terdaftar. Kami akan mengirimkan kode OTP untuk membantu Anda mengatur ulang kata sandi.";
 
   return (

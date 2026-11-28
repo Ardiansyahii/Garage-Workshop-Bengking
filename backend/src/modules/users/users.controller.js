@@ -26,6 +26,15 @@ export const getAllUsers = async (req, res, next) => {
     let params = [];
     let countParams = [];
 
+    if (req.user.role === "admin_bengkel") {
+      const branchScope =
+        " AND EXISTS (SELECT 1 FROM bookings b WHERE b.user_id = users.id AND b.bengkel_id = ?)";
+      countQuery += branchScope;
+      query += branchScope;
+      params.push(req.user.bengkel_id);
+      countParams.push(req.user.bengkel_id);
+    }
+
     if (search) {
       query += " AND (name LIKE ? OR whatsapp LIKE ?)";
       countQuery += " AND (name LIKE ? OR whatsapp LIKE ?)";
@@ -109,30 +118,55 @@ export const createUser = async (req, res, next) => {
 // 3. DELETE: Hapus Pelanggan
 // ==========================================
 export const deleteUser = async (req, res, next) => {
+  const connection = await db.getConnection();
+  let transactionStarted = false;
   try {
     const { id } = req.params;
 
-    const [existing] = await db.query(
-      "SELECT id FROM users WHERE id = ? AND role = 'pelanggan'",
+    await connection.beginTransaction();
+    transactionStarted = true;
+    const [existing] = await connection.query(
+      "SELECT id FROM users WHERE id = ? AND role = 'pelanggan' FOR UPDATE",
       [id],
     );
     if (existing.length === 0) {
+      await connection.rollback();
+      transactionStarted = false;
       return res.status(404).json({
         success: false,
         message: "Pelanggan tidak ditemukan!",
       });
     }
 
-    await db.query("DELETE FROM users WHERE id = ? AND role = 'pelanggan'", [
-      id,
-    ]);
+    const [existingBookings] = await connection.query(
+      "SELECT id FROM bookings WHERE user_id = ? LIMIT 1 FOR UPDATE",
+      [id],
+    );
+    if (existingBookings.length > 0) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(409).json({
+        success: false,
+        message: "Pelanggan memiliki riwayat booking dan tidak dapat dihapus.",
+      });
+    }
+
+    await connection.query(
+      "DELETE FROM users WHERE id = ? AND role = 'pelanggan'",
+      [id],
+    );
+    await connection.commit();
+    transactionStarted = false;
 
     return res.status(200).json({
       success: true,
       message: "Pelanggan berhasil dihapus!",
     });
   } catch (error) {
+    if (transactionStarted) await connection.rollback();
     next(error);
+  } finally {
+    connection.release();
   }
 };
 

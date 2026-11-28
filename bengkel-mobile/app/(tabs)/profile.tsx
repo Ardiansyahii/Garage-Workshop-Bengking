@@ -38,7 +38,7 @@ const STORAGE_KEYS = {
   USER_SESSION: 'user_session',
 };
 
-const OTP_LENGTH = 4;
+const OTP_LENGTH = 6;
 
 // Palet sama dengan halaman Forgot Password / Dashboard / Booking
 const COLORS = {
@@ -250,8 +250,8 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
   };
 
   const handleVerifyOtp = useCallback(async () => {
-    if (!/^[0-9]{4}$/.test(formOtp.trim())) {
-      setFormErrors({ otp: 'OTP harus terdiri dari 4 angka' });
+    if (!/^[0-9]{6}$/.test(formOtp.trim())) {
+      setFormErrors({ otp: 'OTP harus terdiri dari 6 angka' });
       return;
     }
     try {
@@ -288,7 +288,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
     }
   }, [formOtp]);
 
-  // Auto-verify begitu 4 digit sudah terisi semua
+  // Auto-verify begitu 6 digit sudah terisi semua
   useEffect(() => {
     if (otpModalVisible && formOtp.length === OTP_LENGTH && !verifying && !resending) {
       handleVerifyOtp();
@@ -485,7 +485,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
             ) : null}
 
             <Text style={styles.otpHelperText}>
-              Masukkan 4 digit kode OTP yang sudah dikirim ke WhatsApp {user?.whatsapp || 'Anda'}.
+              Masukkan 6 digit kode OTP yang sudah dikirim ke WhatsApp {user?.whatsapp || 'Anda'}.
             </Text>
 
             <OtpBoxInput value={formOtp} onChange={setFormOtp} error={!!formErrors.otp} disabled={verifying} />
