@@ -78,26 +78,51 @@ export const createBengkel = async (req, res, next) => {
 // 3. DELETE: Hapus Bengkel
 // ==========================================
 export const deleteBengkel = async (req, res, next) => {
+  const connection = await db.getConnection();
+  let transactionStarted = false;
   try {
     const { id } = req.params;
 
-    const [existing] = await db.query("SELECT id FROM bengkels WHERE id = ?", [
-      id,
-    ]);
+    await connection.beginTransaction();
+    transactionStarted = true;
+    const [existing] = await connection.query(
+      "SELECT id FROM bengkels WHERE id = ? FOR UPDATE",
+      [id],
+    );
     if (existing.length === 0) {
+      await connection.rollback();
+      transactionStarted = false;
       return res.status(404).json({
         success: false,
         message: "Bengkel tidak ditemukan!",
       });
     }
 
-    await db.query("DELETE FROM bengkels WHERE id = ?", [id]);
+    const [existingBookings] = await connection.query(
+      "SELECT id FROM bookings WHERE bengkel_id = ? LIMIT 1 FOR UPDATE",
+      [id],
+    );
+    if (existingBookings.length > 0) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(409).json({
+        success: false,
+        message: "Bengkel memiliki riwayat booking dan tidak dapat dihapus.",
+      });
+    }
+
+    await connection.query("DELETE FROM bengkels WHERE id = ?", [id]);
+    await connection.commit();
+    transactionStarted = false;
 
     return res.status(200).json({
       success: true,
       message: "Bengkel berhasil dihapus permanen!",
     });
   } catch (error) {
+    if (transactionStarted) await connection.rollback();
     next(error);
+  } finally {
+    connection.release();
   }
 };
