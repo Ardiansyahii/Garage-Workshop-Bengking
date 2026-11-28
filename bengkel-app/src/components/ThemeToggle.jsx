@@ -1,9 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
 
 const THEME_KEY = "bengkelku-theme";
+const THEME_EVENT = "bengkelku-theme-change";
+
+function subscribe(callback) {
+  window.addEventListener(THEME_EVENT, callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener(THEME_EVENT, callback);
+    window.removeEventListener("storage", callback);
+  };
+}
+
+const getSnapshot = () => document.documentElement.classList.contains("light");
+const getServerSnapshot = () => false;
 
 function applyTheme(theme) {
   const root = document.documentElement;
@@ -14,19 +27,18 @@ function applyTheme(theme) {
     root.classList.remove("light");
     localStorage.setItem(THEME_KEY, "dark");
   }
+  window.dispatchEvent(new Event(THEME_EVENT));
 }
 
 export default function ThemeToggle() {
-  const [isLight, setIsLight] = useState(false);
-
-  useEffect(() => {
-    setIsLight(document.documentElement.classList.contains("light"));
-  }, []);
+  const isLight = useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    getServerSnapshot,
+  );
 
   const toggle = () => {
-    const next = !isLight;
-    setIsLight(next);
-    applyTheme(next ? "light" : "dark");
+    applyTheme(isLight ? "dark" : "light");
   };
 
   return (

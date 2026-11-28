@@ -626,7 +626,7 @@ export default function LandingPage() {
               >
                 <MessageSquare className="w-8 h-8 text-zinc-300 mb-6" />
                 <p className="text-zinc-700 text-sm leading-relaxed mb-8">
-                  "{testi.msg}"
+                  &ldquo;{testi.msg}&rdquo;
                 </p>
                 <div className="border-t border-zinc-200 pt-4 mt-auto">
                   <p className="font-bold text-zinc-900">{testi.name}</p>
