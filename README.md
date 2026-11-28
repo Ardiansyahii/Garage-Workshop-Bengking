@@ -57,13 +57,18 @@ Sebelum menjalankan project, pastikan sudah install:
 CREATE DATABASE bengkel_db;
 ```
 
-3. Import file SQL yang ada di folder:
+3. Import skema awal tanpa data demo:
 
 ```bash
-bengkel-app/src/bengkel_db.sql
+backend/src/database/migrations/full_schema.sql
 ```
 
 4. Pastikan konfigurasi database di backend sesuai dengan environment lokal Anda.
+   Untuk database yang sudah ada, jalankan migration satu kali:
+
+```bash
+backend/src/database/migrations/2026_11_28_add_schedule_slot_capacity.sql
+```
 
 ## 2. Setup Backend
 
@@ -77,12 +82,22 @@ npm install
 Buat file `.env` di dalam folder `backend` dengan isi berikut:
 
 ```env
-PORT=5000
+PORT=4000
 DB_HOST=localhost
 DB_USER=root
 DB_PASSWORD=
 DB_NAME=bengkel_db
-JWT_SECRET=your_secret_key_here
+JWT_SECRET=generate_a_long_random_secret
+SUPERADMIN_NAME=Superadmin
+SUPERADMIN_WHATSAPP=628xxxxxxxxxx
+SUPERADMIN_PASSWORD=generate_a_unique_strong_password
+```
+
+Gunakan secret yang panjang dan unik. Setelah skema database tersedia, buat akun
+superadmin awal dengan:
+
+```bash
+node src/database/seeds/seedSuperadmin.js
 ```
 
 Jalankan backend:
@@ -106,10 +121,11 @@ cd bengkel-app
 npm install
 ```
 
-Buat file `.env.local` di dalam folder `bengkel-app`:
+Jika backend berjalan di alamat selain default, buat `.env.local` di dalam
+folder `bengkel-app`:
 
 ```env
-NEXT_PUBLIC_API_URL=http://localhost:4000
+API_BACKEND_URL=http://localhost:4000
 ```
 
 Jalankan frontend:
@@ -173,7 +189,7 @@ npm run lint
 
 ## 7. Catatan Pengembangan
 
-- Pastikan `NEXT_PUBLIC_API_URL` sesuai dengan URL backend yang sedang berjalan.
+- Pastikan `API_BACKEND_URL` sesuai dengan URL backend yang sedang berjalan.
 - Jika terjadi error koneksi database, cek kembali `DB_HOST`, `DB_USER`, `DB_PASSWORD`, dan `DB_NAME`.
 - Untuk development lokal, gunakan MySQL di Laragon agar lebih stabil dan mudah diatur.
 
