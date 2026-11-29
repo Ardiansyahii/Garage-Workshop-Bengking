@@ -1,13 +1,16 @@
 import bcrypt from "bcryptjs";
 import db from "../../shared/config/db.js";
-import { hashPassword, validatePassword, generateOtp } from "../../shared/utils/helpers.js";
+import { hashPassword, validatePassword } from "../../shared/utils/helpers.js";
 import {
   normalizeWhatsAppNumber,
   sendWhatsAppNotification,
 } from "../../shared/utils/fonnte.js";
-
-const profileOtpStore = new Map();
-const PROFILE_OTP_TTL_MS = 5 * 60 * 1000;
+import {
+  issueOtp,
+  revokeOtp,
+  consumeOtp,
+  buildOtpFailure,
+} from "../../shared/services/otpService.js";
 
 // ==========================================
 // 1. GET: Ambil Semua Data Pelanggan (dengan Pagination)
@@ -227,21 +230,32 @@ export const requestProfileUpdateOtp = async (req, res, next) => {
       return res.status(404).json({ success: false, message: "User tidak ditemukan" });
     }
 
-    const otp = generateOtp();
-    profileOtpStore.set(userId, {
-      name: name?.trim() || null,
-      password: password || null,
-      otp,
-      expiresAt: Date.now() + PROFILE_OTP_TTL_MS,
+    const target = normalizeWhatsAppNumber(users[0].whatsapp);
+    const issued = await issueOtp({
+      target,
+      purpose: "profile_update",
+      userId,
+      payload: {
+        name: name?.trim() || null,
+        password: password || null,
+      },
     });
 
+    if (issued.status !== "issued") {
+      const failure = buildOtpFailure(issued);
+      return res.status(failure.statusCode).json({
+        success: false,
+        message: failure.message,
+      });
+    }
+
     const sendResult = await sendWhatsAppNotification(
-      normalizeWhatsAppNumber(users[0].whatsapp),
-      `Kode OTP perubahan profil BengkelKu adalah *${otp}*.\n\nKode ini berlaku selama 5 menit.`,
+      target,
+      `Kode OTP perubahan profil BengkelKu adalah *${issued.otp}*.\n\nKode ini berlaku selama 5 menit.`,
     );
 
     if (!sendResult?.success) {
-      profileOtpStore.delete(userId);
+      await revokeOtp({ target, purpose: "profile_update" });
       return res.status(500).json({
         success: false,
         message: "Gagal mengirim OTP ke WhatsApp. Silakan coba lagi.",
@@ -262,55 +276,77 @@ export const requestProfileUpdateOtp = async (req, res, next) => {
 // Simpan username dan/atau password setelah OTP benar.
 // ==========================================
 export const updateProfile = async (req, res, next) => {
+  const connection = await db.getConnection();
+  let transactionStarted = false;
+
   try {
     const userId = req.user.id;
     const { otp } = req.body;
-    const pendingUpdate = profileOtpStore.get(userId);
 
-    if (!pendingUpdate || !otp) {
+    if (!otp) {
       return res.status(400).json({
         success: false,
         message: "Kode OTP wajib diisi. Silakan minta kode OTP terlebih dahulu.",
       });
     }
 
-    if (Date.now() > pendingUpdate.expiresAt) {
-      profileOtpStore.delete(userId);
-      return res.status(400).json({
-        success: false,
-        message: "Kode OTP sudah kedaluwarsa. Silakan minta kode baru.",
-      });
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    const [users] = await connection.query(
+      "SELECT whatsapp FROM users WHERE id = ? FOR UPDATE",
+      [userId],
+    );
+    if (users.length === 0) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(404).json({ success: false, message: "User tidak ditemukan" });
     }
 
-    if (String(pendingUpdate.otp) !== String(otp).trim()) {
-      return res.status(400).json({
+    const result = await consumeOtp({
+      target: normalizeWhatsAppNumber(users[0].whatsapp),
+      purpose: "profile_update",
+      otp,
+      connection,
+    });
+
+    if (result.status !== "valid") {
+      await connection.rollback();
+      transactionStarted = false;
+      const failure = buildOtpFailure(result);
+      return res.status(failure.statusCode).json({
         success: false,
-        message: "Kode OTP yang Anda masukkan salah.",
+        message: failure.message,
       });
     }
 
     const fields = [];
     const values = [];
-    if (pendingUpdate.name) {
+    if (result.record.payload_name) {
       fields.push("name = ?");
-      values.push(pendingUpdate.name);
+      values.push(result.record.payload_name);
     }
 
-    if (pendingUpdate.password) {
-      const hashedPassword = await hashPassword(pendingUpdate.password);
+    if (result.record.payload_password) {
+      const hashedPassword = await hashPassword(result.record.payload_password);
       fields.push("password = ?");
       values.push(hashedPassword);
     }
 
     values.push(userId);
 
-    await db.query(`UPDATE users SET ${fields.join(", ")} WHERE id = ?`, values);
-    profileOtpStore.delete(userId);
+    await connection.query(
+      `UPDATE users SET ${fields.join(", ")} WHERE id = ?`,
+      values,
+    );
 
-    const [updatedUsers] = await db.query(
+    const [updatedUsers] = await connection.query(
       "SELECT id, name, whatsapp, role, bengkel_id FROM users WHERE id = ?",
       [userId],
     );
+
+    await connection.commit();
+    transactionStarted = false;
 
     return res.status(200).json({
       success: true,
@@ -318,6 +354,9 @@ export const updateProfile = async (req, res, next) => {
       user: updatedUsers[0],
     });
   } catch (error) {
+    if (transactionStarted) await connection.rollback();
     next(error);
+  } finally {
+    connection.release();
   }
 };

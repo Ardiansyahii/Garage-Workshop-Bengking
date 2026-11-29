@@ -5,17 +5,13 @@ import {
   normalizeWhatsAppNumber,
 } from "../../shared/utils/fonnte.js";
 import { signToken } from "../../shared/middlewares/auth.js";
+import { hashPassword, validatePassword } from "../../shared/utils/helpers.js";
 import {
-  hashPassword,
-  generateOtp,
-  validatePassword,
-} from "../../shared/utils/helpers.js";
-
-const otpStore = new Map();
-const passwordResetStore = new Map();
-const OTP_TTL_MS = 5 * 60 * 1000;
-const MAX_OTP_ATTEMPTS = 5;
-const OTP_LOCKOUT_MS = 15 * 60 * 1000;
+  issueOtp,
+  revokeOtp,
+  consumeOtp,
+  buildOtpFailure,
+} from "../../shared/services/otpService.js";
 
 const getNormalizedWhatsapp = (value) => {
   if (!value) return null;
@@ -58,25 +54,28 @@ export const register = async (req, res, next) => {
       });
     }
 
-    const otp = generateOtp();
     const hashedPassword = await hashPassword(password);
-
-    otpStore.set(normalizedWhatsapp, {
-      name,
-      password: hashedPassword,
-      otp,
-      expiresAt: Date.now() + OTP_TTL_MS,
-      attempts: 0,
-      lockedUntil: null,
+    const issued = await issueOtp({
+      target: normalizedWhatsapp,
+      purpose: "register",
+      payload: { name, password: hashedPassword },
     });
+
+    if (issued.status !== "issued") {
+      const failure = buildOtpFailure(issued);
+      return res.status(failure.statusCode).json({
+        success: false,
+        message: failure.message,
+      });
+    }
 
     const sendResult = await sendWhatsAppNotification(
       normalizedWhatsapp,
-      `Kode OTP Anda untuk verifikasi akun BengkelKu adalah *${otp}*.\n\nKode ini berlaku selama 5 menit.`,
+      `Kode OTP Anda untuk verifikasi akun BengkelKu adalah *${issued.otp}*.\n\nKode ini berlaku selama 5 menit.`,
     );
 
     if (!sendResult || !sendResult.success) {
-      otpStore.delete(normalizedWhatsapp);
+      await revokeOtp({ target: normalizedWhatsapp, purpose: "register" });
       return res.status(500).json({
         success: false,
         message:
@@ -98,6 +97,9 @@ export const register = async (req, res, next) => {
 // 2. FUNGSI VERIFY OTP
 // ==========================================
 export const verifyOtp = async (req, res, next) => {
+  const connection = await db.getConnection();
+  let transactionStarted = false;
+
   try {
     const { whatsapp, otp } = req.body;
     const normalizedWhatsapp = getNormalizedWhatsapp(whatsapp);
@@ -109,68 +111,57 @@ export const verifyOtp = async (req, res, next) => {
       });
     }
 
-    const pendingData = otpStore.get(normalizedWhatsapp);
+    await connection.beginTransaction();
+    transactionStarted = true;
 
-    if (!pendingData) {
-      return res.status(400).json({
-        success: false,
-        message:
+    const result = await consumeOtp({
+      target: normalizedWhatsapp,
+      purpose: "register",
+      otp,
+      connection,
+    });
+
+    if (result.status !== "valid") {
+      await connection.rollback();
+      transactionStarted = false;
+      const failure = buildOtpFailure(result, {
+        missing:
           "Kode OTP tidak valid atau sudah kedaluwarsa. Silakan register ulang.",
+        expired: "Kode OTP sudah kedaluwarsa. Silakan register ulang.",
       });
-    }
-
-    if (pendingData.lockedUntil && Date.now() < pendingData.lockedUntil) {
-      const remainingSec = Math.ceil(
-        (pendingData.lockedUntil - Date.now()) / 1000,
-      );
-      return res.status(429).json({
+      return res.status(failure.statusCode).json({
         success: false,
-        message: `Terlalu banyak percobaan gagal. Coba lagi dalam ${remainingSec} detik.`,
+        message: failure.message,
       });
     }
 
-    if (Date.now() > pendingData.expiresAt) {
-      otpStore.delete(normalizedWhatsapp);
-      return res.status(400).json({
-        success: false,
-        message: "Kode OTP sudah kedaluwarsa. Silakan register ulang.",
-      });
-    }
-
-    if (String(pendingData.otp) !== String(otp).trim()) {
-      pendingData.attempts = (pendingData.attempts || 0) + 1;
-
-      if (pendingData.attempts >= MAX_OTP_ATTEMPTS) {
-        pendingData.lockedUntil = Date.now() + OTP_LOCKOUT_MS;
-        pendingData.attempts = 0;
-        otpStore.set(normalizedWhatsapp, pendingData);
-        return res.status(429).json({
-          success: false,
-          message:
-            "Terlalu banyak percobaan gagal. Akun dikunci selama 15 menit.",
-        });
-      }
-
-      otpStore.set(normalizedWhatsapp, pendingData);
-      return res.status(400).json({
-        success: false,
-        message: `Kode OTP yang Anda masukkan salah. Sisa percobaan: ${MAX_OTP_ATTEMPTS - pendingData.attempts}`,
-      });
-    }
-
-    await db.query(
+    await connection.query(
       "INSERT INTO users (name, whatsapp, password, role) VALUES (?, ?, ?, 'pelanggan')",
-      [pendingData.name, normalizedWhatsapp, pendingData.password],
+      [
+        result.record.payload_name,
+        normalizedWhatsapp,
+        result.record.payload_password,
+      ],
     );
 
-    otpStore.delete(normalizedWhatsapp);
+    await connection.commit();
+    transactionStarted = false;
 
     return res.status(200).json({
       success: true,
       message: "Verifikasi berhasil! Akun Anda sudah aktif.",
     });
   } catch (error) {
+    if (transactionStarted) await connection.rollback();
+    if (error && error.code === "ER_DUP_ENTRY") {
+      return res.status(400).json({
+        success: false,
+        message: "Nomor WhatsApp sudah terdaftar! Silakan login.",
+      });
+    }
     next(error);
+  } finally {
+    connection.release();
   }
 };
 
@@ -274,21 +265,29 @@ export const requestPasswordResetOtp = async (req, res, next) => {
       });
     }
 
-    const otp = generateOtp();
-    passwordResetStore.set(normalizedWhatsapp, {
-      otp,
-      expiresAt: Date.now() + OTP_TTL_MS,
-      attempts: 0,
-      lockedUntil: null,
+    const issued = await issueOtp({
+      target: normalizedWhatsapp,
+      purpose: "reset_password",
     });
+
+    if (issued.status !== "issued") {
+      const failure = buildOtpFailure(issued);
+      return res.status(failure.statusCode).json({
+        success: false,
+        message: failure.message,
+      });
+    }
 
     const sendResult = await sendWhatsAppNotification(
       normalizedWhatsapp,
-      `Kode OTP untuk reset password BengkelKu adalah *${otp}*.\n\nKode ini berlaku selama 5 menit.`,
+      `Kode OTP untuk reset password BengkelKu adalah *${issued.otp}*.\n\nKode ini berlaku selama 5 menit.`,
     );
 
     if (!sendResult?.success) {
-      passwordResetStore.delete(normalizedWhatsapp);
+      await revokeOtp({
+        target: normalizedWhatsapp,
+        purpose: "reset_password",
+      });
       return res.status(500).json({
         success: false,
         message: "Gagal mengirim OTP ke WhatsApp. Silakan coba lagi.",
@@ -305,10 +304,12 @@ export const requestPasswordResetOtp = async (req, res, next) => {
 };
 
 export const resetPassword = async (req, res, next) => {
+  const connection = await db.getConnection();
+  let transactionStarted = false;
+
   try {
     const normalizedWhatsapp = getNormalizedWhatsapp(req.body.whatsapp);
     const { otp, password } = req.body;
-    const pendingReset = passwordResetStore.get(normalizedWhatsapp);
 
     if (!normalizedWhatsapp || !otp || !password) {
       return res.status(400).json({
@@ -325,48 +326,45 @@ export const resetPassword = async (req, res, next) => {
       });
     }
 
-    if (!pendingReset || Date.now() > pendingReset.expiresAt) {
-      passwordResetStore.delete(normalizedWhatsapp);
-      return res.status(400).json({
-        success: false,
-        message: "Kode OTP sudah kedaluwarsa. Silakan minta kode baru.",
-      });
-    }
+    await connection.beginTransaction();
+    transactionStarted = true;
 
-    if (pendingReset.lockedUntil && Date.now() < pendingReset.lockedUntil) {
-      return res.status(429).json({
-        success: false,
-        message: "Terlalu banyak percobaan gagal. Minta kode OTP baru setelah 15 menit.",
-      });
-    }
+    const result = await consumeOtp({
+      target: normalizedWhatsapp,
+      purpose: "reset_password",
+      otp,
+      connection,
+    });
 
-    if (String(pendingReset.otp) !== String(otp).trim()) {
-      pendingReset.attempts = (pendingReset.attempts || 0) + 1;
-      if (pendingReset.attempts >= MAX_OTP_ATTEMPTS) {
-        pendingReset.attempts = 0;
-        pendingReset.lockedUntil = Date.now() + OTP_LOCKOUT_MS;
-      }
-      passwordResetStore.set(normalizedWhatsapp, pendingReset);
-      return res.status(400).json({
+    if (result.status !== "valid") {
+      await connection.rollback();
+      transactionStarted = false;
+      const failure = buildOtpFailure(result, {
+        expired: "Kode OTP sudah kedaluwarsa. Silakan minta kode baru.",
+      });
+      return res.status(failure.statusCode).json({
         success: false,
-        message: pendingReset.lockedUntil
-          ? "Terlalu banyak percobaan gagal. Coba lagi dalam 15 menit."
-          : `Kode OTP salah. Sisa percobaan: ${MAX_OTP_ATTEMPTS - pendingReset.attempts}`,
+        message: failure.message,
       });
     }
 
     const hashedPassword = await hashPassword(password);
-    await db.query(
+    await connection.query(
       "UPDATE users SET password = ? WHERE whatsapp = ? OR whatsapp = ?",
       [hashedPassword, req.body.whatsapp, normalizedWhatsapp],
     );
 
-    passwordResetStore.delete(normalizedWhatsapp);
+    await connection.commit();
+    transactionStarted = false;
+
     return res.status(200).json({
       success: true,
       message: "Password berhasil diubah. Silakan login kembali.",
     });
   } catch (error) {
+    if (transactionStarted) await connection.rollback();
     next(error);
+  } finally {
+    connection.release();
   }
 };
