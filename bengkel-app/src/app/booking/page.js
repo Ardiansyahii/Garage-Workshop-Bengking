@@ -27,6 +27,13 @@ const getStoredUser = () => {
   }
 };
 
+const activateOnKeyboard = (event, action) => {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    action();
+  }
+};
+
 export default function BookingPage() {
   const [user] = useState(getStoredUser);
   const [isLoading, setIsLoading] = useState(true);
@@ -292,8 +299,14 @@ export default function BookingPage() {
                 {bengkels.map((bengkel) => (
                   <div
                     key={bengkel.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Pilih bengkel ${bengkel.name}`}
                     onClick={() => handleSelectBengkel(bengkel)}
-                    className="bg-white hover:bg-[#F1F1F1] border border-[#E5E5E5] p-5 rounded-2xl cursor-pointer transition group"
+                    onKeyDown={(event) =>
+                      activateOnKeyboard(event, () => handleSelectBengkel(bengkel))
+                    }
+                    className="bg-white hover:bg-[#F1F1F1] border border-[#E5E5E5] p-5 rounded-2xl cursor-pointer transition group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
                   >
                     <h3 className="font-bold text-[#111111] group-hover:text-[#333333] transition mb-2">
                       {bengkel.name}
@@ -353,6 +366,10 @@ export default function BookingPage() {
                   {services.map((service) => (
                     <div
                       key={service.id}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={formData.service_id === service.id}
+                      aria-label={`Pilih layanan ${service.service_name}`}
                       onClick={() =>
                         setFormData({
                           ...formData,
@@ -360,7 +377,16 @@ export default function BookingPage() {
                           service_name: service.service_name,
                         })
                       }
-                      className={`p-4 rounded-2xl border cursor-pointer transition flex items-center justify-between ${formData.service_id === service.id ? "bg-[#111111]/5 border-[#111111] shadow-[0_0_15px_rgba(17,17,17,0.15)]" : "bg-white border-[#E5E5E5] hover:border-[#9CA3AF]"}`}
+                      onKeyDown={(event) =>
+                        activateOnKeyboard(event, () =>
+                          setFormData({
+                            ...formData,
+                            service_id: service.id,
+                            service_name: service.service_name,
+                          }),
+                        )
+                      }
+                      className={`p-4 rounded-2xl border cursor-pointer transition flex items-center justify-between focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${formData.service_id === service.id ? "bg-[#111111]/5 border-[#111111] shadow-[0_0_15px_rgba(17,17,17,0.15)]" : "bg-white border-[#E5E5E5] hover:border-[#9CA3AF]"}`}
                     >
                       <div>
                         <div className="font-bold text-sm text-[#111111] flex items-center gap-2">

@@ -78,7 +78,6 @@ export default function ForgotPasswordPage() {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKey);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showPasswordModal, isSubmitting]);
 
   // STEP 1: minta OTP dikirim ke WhatsApp
