@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { validatePasswordPolicy } from "@/utils/validation";
 import {
   Wrench,
   Phone,
@@ -150,8 +151,12 @@ export default function ForgotPasswordPage() {
 
   const validatePassword = () => {
     const next = {};
-    if (!password) next.password = "Password baru wajib diisi";
-    else if (password.length < 8) next.password = "Password minimal 8 karakter";
+    if (!password) {
+      next.password = "Password baru wajib diisi";
+    } else {
+      const policyError = validatePasswordPolicy(password);
+      if (policyError) next.password = policyError;
+    }
     if (password !== confirmPassword) next.confirmPassword = "Konfirmasi password tidak sama";
     setErrors(next);
     return Object.keys(next).length === 0;

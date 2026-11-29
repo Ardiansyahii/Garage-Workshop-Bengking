@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import CustomerNavbar from '../../components/CustomerNavbar';
+import { validatePasswordPolicy } from '@/utils/validation';
 import { LogOut, User, Phone, Lock, Edit3, X, Eye, EyeOff, Check, ShieldCheck } from 'lucide-react';
 
 const API_BASE_URL = '/api';
@@ -189,7 +190,8 @@ export default function ProfilePage() {
     if (!form.name.trim()) e.name = 'Username wajib diisi';
     if (form.name.trim() === user?.name && !form.password) e.name = 'Masukkan username atau password baru';
     if (form.password) {
-      if (form.password.length < 8) e.password = 'Password minimal 8 karakter';
+      const policyError = validatePasswordPolicy(form.password);
+      if (policyError) e.password = policyError;
       if (form.password !== form.confirm) e.confirm = 'Konfirmasi password tidak sama';
     }
     setErrors(e);
