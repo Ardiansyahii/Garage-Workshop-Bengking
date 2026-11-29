@@ -13,7 +13,7 @@ Jangan menjalankan full schema terhadap database existing; perintah `CREATE TABL
 1. Buat backup jika koneksi bukan database kosong.
 2. Pilih database target MySQL Workbench, lalu buka dan jalankan seluruh `full_schema.sql`.
 3. Script memilih/membuat `bengkel_db`, membuat tabel, foreign key dan index.
-4. Verifikasi tabel yang tercipta: `bengkels`, `users`, `vehicles`, `services`, `bookings`, `schedules`, `mitra_requests`.
+4. Verifikasi tabel yang tercipta: `bengkels`, `users`, `vehicles`, `services`, `bookings`, `schedules`, `mitra_requests`, `otp_codes`.
 5. Isi konfigurasi DB backend lalu jalankan seed superadmin dengan environment yang kuat.
 
 Script canonical:
@@ -41,6 +41,7 @@ Migration yang tersedia:
 | `2026_11_28_lock_demo_accounts.sql` | Mengganti hash password lama yang diketahui pada akun demo tertentu. | Tidak menghapus baris atau history; jalankan setelah backup bila akun lama masih ada. Akun terdampak perlu reset password melalui OTP. |
 | `2026_11_29_add_booking_snapshots_and_reasons.sql` | Menambah snapshot harga, sumber snapshot, alasan pembatalan, dan alasan reschedule pada `bookings`. | Harga booking lama diisi dari katalog layanan saat migration berlangsung dan ditandai sebagai estimasi; nilai historis asli tidak dapat direkonstruksi. |
 | `2026_11_29_soft_delete_bookings.sql` | Menambah `bookings.deleted_at` + index, dan mengubah FK booking dari `CASCADE` menjadi `RESTRICT`. | Idempotent. Endpoint DELETE kini mengarsipkan booking; jalankan migration ini pada DB existing setelah backup. |
+| `2026_11_29_add_otp_codes.sql` | Membuat tabel `otp_codes` dan index target+purpose. | Menyimpan OTP hash, payload sementara, TTL, attempt counter, lockout, dan consumed_at. Jalankan sebelum deploy kode OTP DB-backed. |
 
 Jangan mengedit history migration yang sudah dipakai lingkungan lain; buat migration baru untuk perubahan schema lanjutan.
 
@@ -66,6 +67,7 @@ bengkels 1 ── * bookings
 | `bookings` | Pemilik, bengkel, kendaraan, layanan, snapshot harga, tanggal/jam, kode, status, alasan perubahan, dan `deleted_at`. | Status enum `Menunggu`, `Diproses`, `Selesai`, `Batal`; snapshot sumber `booking` adalah harga saat booking, sedangkan `migration` merupakan estimasi. Alasan pembatalan/reschedule maksimal 500 karakter. `deleted_at` menandai arsip soft-delete. |
 | `schedules` | Bengkel, hari, jam buka/tutup, tutup, kapasitas. | Unique `(bengkel_id, day_name)`; kapasitas default 3. |
 | `mitra_requests` | Kontak pemilik/bengkel dan status pengajuan. | Status: `pending`, `approved`, `rejected`. |
+| `otp_codes` | OTP hash, purpose, payload sementara, TTL, attempt, lockout, dan `consumed_at`. | Purpose: `register`, `reset_password`, `profile_update`; FK `user_id` opsional dengan cascade. |
 
 Riwayat booking adalah data penting. Schema instalasi baru memakai `ON DELETE RESTRICT` pada empat FK `bookings`, dan migration existing mengubah rule `CASCADE` menjadi `RESTRICT`. Endpoint DELETE tidak menghapus baris; ia mengisi `deleted_at`. Query aktif menyaring `deleted_at IS NULL`, sementara pengecekan penghapusan parent tetap mempertimbangkan seluruh booking termasuk yang diarsipkan.
 

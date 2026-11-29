@@ -15,7 +15,7 @@ Base URL lokal API: `http://localhost:4000/api`. Untuk web, gunakan path `/api/.
 | POST | `/auth/reset-password` | Publik | Reset password dengan OTP. |
 | POST | `/auth/logout` | Publik | Menghapus cookie sesi web. |
 
-OTP enam digit saat ini memiliki masa berlaku lima menit dan disimpan dalam memory server.
+OTP enam digit berlaku lima menit dan disimpan persistently di database (`otp_codes`) dalam bentuk hash. Percobaan salah dibatasi lima kali dengan lockout 15 menit; permintaan kode baru memiliki cooldown 60 detik dan dapat merespons `429`.
 
 ## Bengkel dan layanan
 

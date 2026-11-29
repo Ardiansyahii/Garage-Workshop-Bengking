@@ -35,7 +35,7 @@ Mulai membaca: [PRD](./PRD.md), [instruksi agent](./AGENTS.md), [arsitektur](./d
 1. Pastikan MySQL aktif.
 2. Buka `backend/src/database/migrations/full_schema.sql` di MySQL Workbench.
 3. Jalankan seluruh script dengan tombol **Execute**.
-4. Verifikasi schema `bengkel_db` berisi tabel `bengkels`, `users`, `vehicles`, `services`, `bookings`, `schedules`, dan `mitra_requests`.
+4. Verifikasi schema `bengkel_db` berisi tabel `bengkels`, `users`, `vehicles`, `services`, `bookings`, `schedules`, `mitra_requests`, dan `otp_codes`.
 
 File tersebut membuat schema lengkap untuk **database baru yang kosong**, tanpa akun/demo data. Ia tidak menghapus database, tetapi bukan migration dan tidak dimaksudkan dijalankan ulang pada database yang sudah berisi tabel. Lihat [Database guide](./docs/DATABASE.md) untuk instalasi database lama dan backup.
 
@@ -147,7 +147,7 @@ Endpoint dan batas akses lengkap: [API Reference](./docs/API_REFERENCE.md).
 
 - Jangan commit `.env`, token Fonnte, JWT secret, password, dump database produksi, atau data pribadi.
 - Backend memverifikasi JWT dan role; proxy web bukan pengganti otorisasi API.
-- OTP saat ini disimpan dalam memory proses dan akan hilang saat backend restart; untuk deployment multi-instance dibutuhkan penyimpanan bersama/persisten dan rate limiting terdistribusi.
+- OTP disimpan persistently di tabel `otp_codes` dengan TTL 5 menit, hash kode, batas 5 percobaan, lockout 15 menit, dan cooldown pengiriman ulang 60 detik; jalankan migration OTP sebelum deploy ke database existing.
 - Gunakan HTTPS, secret unik, backup rutin, dan akun DB dengan privilege minimum di luar development lokal.
 - Detail data dan relasi ada di [Database guide](./docs/DATABASE.md).
 

@@ -125,7 +125,26 @@ CREATE TABLE mitra_requests (
 );
 
 -- ==========================================
--- 8. INDEXES (Percepat Query)
+-- 8. TABEL OTP_CODES
+-- ==========================================
+CREATE TABLE otp_codes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  target VARCHAR(20) NOT NULL,
+  purpose ENUM('register', 'reset_password', 'profile_update') NOT NULL,
+  code_hash VARCHAR(255) NOT NULL,
+  payload_name VARCHAR(100) NULL,
+  payload_password VARCHAR(255) NULL,
+  user_id INT NULL,
+  expires_at DATETIME NOT NULL,
+  attempts INT NOT NULL DEFAULT 0,
+  locked_until DATETIME NULL,
+  consumed_at DATETIME NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_otp_codes_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- ==========================================
+-- 9. INDEXES (Percepat Query)
 -- ==========================================
 CREATE INDEX idx_users_whatsapp ON users(whatsapp);
 CREATE INDEX idx_users_role ON users(role);
@@ -142,6 +161,7 @@ CREATE INDEX idx_bookings_slot ON bookings(bengkel_id, booking_date, booking_tim
 CREATE INDEX idx_bookings_code ON bookings(booking_code);
 CREATE INDEX idx_mitra_requests_status ON mitra_requests(status);
 CREATE INDEX idx_mitra_requests_whatsapp_status ON mitra_requests(whatsapp, status);
+CREATE INDEX idx_otp_codes_target_purpose ON otp_codes(target, purpose, consumed_at);
 
 -- ==========================================
 -- 9. VERIFIKASI
