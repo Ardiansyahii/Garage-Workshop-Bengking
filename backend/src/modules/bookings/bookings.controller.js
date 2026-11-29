@@ -10,6 +10,11 @@ import {
   canTransitionBookingStatus,
   normalizeBookingReason,
 } from "./bookingRules.js";
+import {
+  ACTIVE_BOOKING_FILTER,
+  ACTIVE_BOOKING_FILTER_ALIASED,
+  buildArchiveBookingSql,
+} from "./bookingQueryFragments.js";
 
 const ACTIVE_BOOKING_STATUSES = ["Menunggu", "Diproses"];
 
@@ -54,6 +59,7 @@ const validateAndLockSlot = async (
     "booking_date = ?",
     "booking_time = ?",
     "status IN (?, ?)",
+    ACTIVE_BOOKING_FILTER,
   ];
   const params = [
     bengkelId,
@@ -87,7 +93,7 @@ export const getAllBookings = async (req, res, next) => {
     const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
     const offset = (pageNum - 1) * limitNum;
 
-    const filters = [];
+    const filters = [ACTIVE_BOOKING_FILTER_ALIASED("b")];
     const filterParams = [];
     if (req.user.role === "pelanggan") {
       filters.push("b.user_id = ?");
@@ -189,7 +195,9 @@ export const getAvailableSlots = async (req, res, next) => {
       (time) => isBookableDateTime(date, time, now),
     );
     const [bookings] = await db.query(
-      "SELECT booking_time, COUNT(*) AS total FROM bookings WHERE bengkel_id = ? AND booking_date = ? AND status IN (?, ?) GROUP BY booking_time",
+      `SELECT booking_time, COUNT(*) AS total FROM bookings
+       WHERE bengkel_id = ? AND booking_date = ? AND status IN (?, ?) AND ${ACTIVE_BOOKING_FILTER}
+       GROUP BY booking_time`,
       [bengkel_id, date, ...ACTIVE_BOOKING_STATUSES],
     );
     const bookedByTime = new Map(
@@ -392,7 +400,8 @@ export const cancelOwnBooking = async (req, res, next) => {
       return res.status(400).json({ success: false, message: "ID booking wajib diisi." });
     }
     const [result] = await db.query(
-      "UPDATE bookings SET status = 'Batal', cancellation_reason = ? WHERE id = ? AND user_id = ? AND status = 'Menunggu'",
+      `UPDATE bookings SET status = 'Batal', cancellation_reason = ?
+       WHERE id = ? AND user_id = ? AND status = 'Menunggu' AND ${ACTIVE_BOOKING_FILTER}`,
       [reason, bookingId, req.user.id],
     );
     if (result.affectedRows === 0) {
@@ -418,7 +427,8 @@ export const rescheduleOwnBooking = async (req, res, next) => {
     await connection.beginTransaction();
     transactionStarted = true;
     const [bookingReferences] = await connection.query(
-      "SELECT id, bengkel_id, status FROM bookings WHERE id = ? AND user_id = ?",
+      `SELECT id, bengkel_id, status FROM bookings
+       WHERE id = ? AND user_id = ? AND ${ACTIVE_BOOKING_FILTER}`,
       [bookingId, req.user.id],
     );
     const bookingReference = bookingReferences[0];
@@ -456,7 +466,8 @@ export const rescheduleOwnBooking = async (req, res, next) => {
     }
 
     const [bookings] = await connection.query(
-      "SELECT id, status FROM bookings WHERE id = ? AND user_id = ? FOR UPDATE",
+      `SELECT id, status FROM bookings
+       WHERE id = ? AND user_id = ? AND ${ACTIVE_BOOKING_FILTER} FOR UPDATE`,
       [bookingReference.id, req.user.id],
     );
     const booking = bookings[0];
@@ -470,7 +481,8 @@ export const rescheduleOwnBooking = async (req, res, next) => {
     }
 
     await connection.query(
-      "UPDATE bookings SET booking_date = ?, booking_time = ?, latest_reschedule_reason = ? WHERE id = ? AND user_id = ? AND status = 'Menunggu'",
+      `UPDATE bookings SET booking_date = ?, booking_time = ?, latest_reschedule_reason = ?
+       WHERE id = ? AND user_id = ? AND status = 'Menunggu' AND ${ACTIVE_BOOKING_FILTER}`,
       [bookingDate, slot.bookingTime, reason, booking.id, req.user.id],
     );
     await connection.commit();
@@ -516,7 +528,7 @@ export const updateStatus = async (req, res, next) => {
       ? [id, req.user.bengkel_id]
       : [id];
     const [existing] = await db.query(
-      `SELECT id, status FROM bookings WHERE id = ?${branchFilter}`,
+      `SELECT id, status FROM bookings WHERE id = ? AND ${ACTIVE_BOOKING_FILTER}${branchFilter}`,
       selectParams,
     );
     if (existing.length === 0) {
@@ -541,7 +553,8 @@ export const updateStatus = async (req, res, next) => {
       updateParams.push(req.user.bengkel_id);
     }
     const [updateResult] = await db.query(
-      `UPDATE bookings SET status = ?${cancellationSet} WHERE id = ? AND status = ?${branchFilter}`,
+      `UPDATE bookings SET status = ?${cancellationSet}
+       WHERE id = ? AND status = ? AND ${ACTIVE_BOOKING_FILTER}${branchFilter}`,
       updateParams,
     );
     if (updateResult.affectedRows === 0) {
@@ -557,7 +570,7 @@ export const updateStatus = async (req, res, next) => {
       FROM bookings b
       JOIN users u ON b.user_id = u.id
       JOIN bengkels bk ON b.bengkel_id = bk.id
-      WHERE b.id = ?
+      WHERE b.id = ? AND ${ACTIVE_BOOKING_FILTER_ALIASED("b")}
     `,
       [id],
     );
@@ -590,7 +603,7 @@ export const updateStatus = async (req, res, next) => {
 };
 
 // ==========================================
-// 4. DELETE: Hapus Booking
+// 4. DELETE: Arsipkan Booking (soft-delete)
 // ==========================================
 export const deleteBooking = async (req, res, next) => {
   try {
@@ -600,7 +613,7 @@ export const deleteBooking = async (req, res, next) => {
       ? [id, req.user.bengkel_id]
       : [id];
     const [existing] = await db.query(
-      `SELECT id FROM bookings WHERE id = ?${branchFilter}`,
+      `SELECT id FROM bookings WHERE id = ? AND ${ACTIVE_BOOKING_FILTER}${branchFilter}`,
       params,
     );
     if (existing.length === 0) {
@@ -611,7 +624,7 @@ export const deleteBooking = async (req, res, next) => {
     }
 
     await db.query(
-      `DELETE FROM bookings WHERE id = ?${branchFilter}`,
+      buildArchiveBookingSql(branchFilter),
       req.user.role === "admin_bengkel"
         ? [id, req.user.bengkel_id]
         : [id],
@@ -619,7 +632,7 @@ export const deleteBooking = async (req, res, next) => {
 
     return res
       .status(200)
-      .json({ success: true, message: "Riwayat booking berhasil dihapus!" });
+      .json({ success: true, message: "Riwayat booking berhasil diarsipkan!" });
   } catch (error) {
     next(error);
   }

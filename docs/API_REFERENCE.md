@@ -38,7 +38,7 @@ OTP enam digit saat ini memiliki masa berlaku lima menit dan disimpan dalam memo
 | PATCH | `/bookings/:id/cancel` | Pemilik booking, pelanggan | Membatalkan booking saat status `Menunggu`; wajib mengirim `reason` string (maks. 500 karakter). Efektif langsung. |
 | PATCH | `/bookings/:id/reschedule` | Pemilik booking, pelanggan | Reschedule saat status `Menunggu`; wajib mengirim tanggal/jam baru dan `reason` string (maks. 500 karakter). Efektif langsung. |
 | PATCH | `/bookings/:id/status` | Admin bengkel / superadmin | Mengubah status sesuai transition dan scope; status `Batal` wajib disertai `reason` (maks. 500 karakter). |
-| DELETE | `/bookings/:id` | Admin bengkel / superadmin | Menghapus booking sesuai scope. |
+| DELETE | `/bookings/:id` | Admin bengkel / superadmin | Mengarsipkan booking sesuai scope (soft-delete); riwayat tetap tersimpan. |
 | PATCH | `/booking/cancel` | Pelanggan | Alias kompatibilitas mobile lama; booking id pada body. |
 | PATCH | `/booking/reschedule` | Pelanggan | Alias kompatibilitas mobile lama; booking id dan tanggal/jam baru pada body. |
 | GET | `/schedules/:bengkel_id` | Login | Membaca jadwal; admin hanya dapat membaca bengkel sendiri. |
@@ -46,7 +46,7 @@ OTP enam digit saat ini memiliki masa berlaku lima menit dan disimpan dalam memo
 | PUT | `/schedules/:id` | Admin bengkel / superadmin | Mengubah jadwal, jam, hari, kapasitas (1–100). |
 | DELETE | `/schedules/:id` | Admin bengkel / superadmin | Menghapus jadwal dengan scope role. |
 
-Slot satu jam yang ditawarkan harus selesai sebelum/tepat jam tutup. Kapasitas default 3. Status `Menunggu` dan `Diproses` memakai kapasitas aktif.
+Slot satu jam yang ditawarkan harus selesai sebelum/tepat jam tutup. Kapasitas default 3. Status `Menunggu` dan `Diproses` memakai kapasitas aktif. Booking yang diarsipkan (`deleted_at` terisi) tidak dihitung dalam kapasitas dan tidak muncul pada daftar; endpoint DELETE mengarsipkan, bukan menghapus baris.
 
 Response daftar booking menyertakan `service_price_snapshot` melalui field `price`, `price_is_estimate`, `cancellation_reason`, dan `latest_reschedule_reason`. Data lama yang harga historisnya tidak tersedia ditandai sebagai estimasi setelah migration.
 
@@ -75,7 +75,7 @@ Response daftar booking menyertakan `service_price_snapshot` melalui field `pric
 | GET/POST | `/admin-bengkel` | Superadmin | Daftar dan membuat akun admin bengkel. |
 | PUT/DELETE | `/admin-bengkel/:id` | Superadmin | Mengubah/menghapus akun admin bengkel. |
 | GET | `/superadmin-bookings` | Superadmin | Daftar booking global. |
-| PUT/DELETE | `/superadmin-bookings/:id` | Superadmin | Update status atau menghapus booking global melalui modul khusus. |
+| PUT/DELETE | `/superadmin-bookings/:id` | Superadmin | Update status atau mengarsipkan booking global melalui modul khusus. |
 | POST | `/register-mitra` | Publik | Mengajukan pendaftaran mitra. |
 | GET | `/register-mitra/requests` | Superadmin | Melihat permintaan mitra. |
 | POST | `/register-mitra/approve/:id` | Superadmin | Menyetujui permintaan mitra. |

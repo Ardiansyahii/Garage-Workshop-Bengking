@@ -40,6 +40,7 @@ Migration yang tersedia:
 | `2026_11_28_add_schedule_slot_capacity.sql` | Menambahkan `schedules.slot_capacity` default 3 dan index slot booking jika belum ada. | Dirancang idempotent untuk DB yang mempunyai tabel `schedules` dan `bookings`. |
 | `2026_11_28_lock_demo_accounts.sql` | Mengganti hash password lama yang diketahui pada akun demo tertentu. | Tidak menghapus baris atau history; jalankan setelah backup bila akun lama masih ada. Akun terdampak perlu reset password melalui OTP. |
 | `2026_11_29_add_booking_snapshots_and_reasons.sql` | Menambah snapshot harga, sumber snapshot, alasan pembatalan, dan alasan reschedule pada `bookings`. | Harga booking lama diisi dari katalog layanan saat migration berlangsung dan ditandai sebagai estimasi; nilai historis asli tidak dapat direkonstruksi. |
+| `2026_11_29_soft_delete_bookings.sql` | Menambah `bookings.deleted_at` + index, dan mengubah FK booking dari `CASCADE` menjadi `RESTRICT`. | Idempotent. Endpoint DELETE kini mengarsipkan booking; jalankan migration ini pada DB existing setelah backup. |
 
 Jangan mengedit history migration yang sudah dipakai lingkungan lain; buat migration baru untuk perubahan schema lanjutan.
 
@@ -62,11 +63,11 @@ bengkels 1 ── * bookings
 | `users` | Nama, WhatsApp unik, hash password, role, optional `bengkel_id`. | Role enum: `superadmin`, `admin_bengkel`, `pelanggan`. |
 | `vehicles` | Pemilik, nama kendaraan, plat nomor. | FK user dengan cascade pada schema saat ini. |
 | `services` | Bengkel, nama layanan, harga, deskripsi. | `price` saat ini `VARCHAR(50)` karena kontrak implementasi legacy. |
-| `bookings` | Pemilik, bengkel, kendaraan, layanan, snapshot harga, tanggal/jam, kode, status, dan alasan perubahan. | Status enum `Menunggu`, `Diproses`, `Selesai`, `Batal`; snapshot sumber `booking` adalah harga saat booking, sedangkan `migration` merupakan estimasi. Alasan pembatalan/reschedule maksimal 500 karakter. |
+| `bookings` | Pemilik, bengkel, kendaraan, layanan, snapshot harga, tanggal/jam, kode, status, alasan perubahan, dan `deleted_at`. | Status enum `Menunggu`, `Diproses`, `Selesai`, `Batal`; snapshot sumber `booking` adalah harga saat booking, sedangkan `migration` merupakan estimasi. Alasan pembatalan/reschedule maksimal 500 karakter. `deleted_at` menandai arsip soft-delete. |
 | `schedules` | Bengkel, hari, jam buka/tutup, tutup, kapasitas. | Unique `(bengkel_id, day_name)`; kapasitas default 3. |
 | `mitra_requests` | Kontak pemilik/bengkel dan status pengajuan. | Status: `pending`, `approved`, `rejected`. |
 
-Perhatikan cascade pada foreign key di atas sebelum mengubah penghapusan: riwayat booking adalah data penting dan penghapusan parent yang cascade berisiko menghilangkannya. Controller saat ini menolak beberapa operasi delete jika ada booking, tetapi constraint masih harus diperlakukan hati-hati.
+Riwayat booking adalah data penting. Schema instalasi baru memakai `ON DELETE RESTRICT` pada empat FK `bookings`, dan migration existing mengubah rule `CASCADE` menjadi `RESTRICT`. Endpoint DELETE tidak menghapus baris; ia mengisi `deleted_at`. Query aktif menyaring `deleted_at IS NULL`, sementara pengecekan penghapusan parent tetap mempertimbangkan seluruh booking termasuk yang diarsipkan.
 
 ## Persiapan akun awal
 

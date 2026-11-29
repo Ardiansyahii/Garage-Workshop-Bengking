@@ -58,6 +58,7 @@ Sumber otorisasi yang authoritative adalah backend JWT middleware dan pemeriksaa
 - Admin bengkel mengelola layanan, jadwal, kapasitas slot, dan booking bengkelnya.
 - Superadmin memproses permintaan mitra dan mengelola data global.
 - Penghapusan entity yang mempunyai riwayat booking ditolak agar relasi/riwayat tetap utuh.
+- Booking tidak dihapus permanen; endpoint DELETE mengarsipkan booking melalui `deleted_at` dan daftar aktif menyembunyikan arsip.
 - Fonnte dipakai untuk OTP/notifikasi jika token tersedia; integrasi provider eksternal perlu diuji dengan kredensial dan lingkungan yang sesuai.
 
 ### Kanal aplikasi
@@ -79,6 +80,7 @@ Sumber otorisasi yang authoritative adalah backend JWT middleware dan pemeriksaa
 8. Pelanggan hanya dapat membaca, membatalkan, atau menjadwalkan ulang booking miliknya.
 9. Password tidak boleh dikirim dalam response atau disimpan plaintext.
 10. Schema instalasi baru tidak menanam akun bersama/demo dengan password publik.
+11. Riwayat booking bersifat permanen secara logis: penghapusan oleh admin/superadmin adalah soft-delete dan arsip tidak dihitung dalam kapasitas slot.
 
 ## 6. Non-goals / belum dijanjikan
 
