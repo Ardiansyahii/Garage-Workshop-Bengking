@@ -5,11 +5,6 @@ export async function fetchWithAuth(endpoint, options = {}) {
 
   const headers = { ...(options.headers || {}) };
 
-  const token = localStorage.getItem("auth_token");
-  if (token && !headers.Authorization && !headers.authorization) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-
   if (
     options.body !== undefined &&
     typeof options.body === "string" &&
@@ -22,17 +17,12 @@ export async function fetchWithAuth(endpoint, options = {}) {
   const requestOptions = {
     ...options,
     headers,
-    credentials: "include", // Kirim cookie silang port (localhost:3000 -> :4000)
+    credentials: "same-origin",
   };
 
-  const finalUrl = endpoint.startsWith("http")
-    ? endpoint
-    : `${process.env.NEXT_PUBLIC_API_URL || ""}${endpoint}`;
+  const response = await fetch(endpoint, requestOptions);
 
-  const response = await fetch(finalUrl, requestOptions);
-
-  if (response.status === 401 || response.status === 403) {
-    // Token expired — bersihkan cookie via backend lalu redirect
+  if (response.status === 401) {
     try {
       await fetch("/api/auth/logout", {
         method: "POST",
@@ -41,10 +31,8 @@ export async function fetchWithAuth(endpoint, options = {}) {
     } catch {
       //-ignore — cookie mungkin sudah expired
     }
-    document.cookie = "user_role=; path=/; max-age=0";
     localStorage.removeItem("user");
     localStorage.removeItem("user_session");
-    localStorage.removeItem("auth_token");
     window.location.replace("/login");
     return null;
   }

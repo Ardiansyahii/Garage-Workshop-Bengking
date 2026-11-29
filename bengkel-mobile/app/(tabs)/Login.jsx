@@ -15,7 +15,6 @@ import {
 } from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import {
   Wrench,
@@ -26,24 +25,15 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react-native";
+import API_URL from "../../config/api";
+import { setToken, setUser } from "../../lib/storage";
 
 const { width } = Dimensions.get("window");
-import API_URL from "../../config/api";
 
-// ====================================================================
-// Sesuaikan dengan struktur app/(tabs) project bengkel-mobile kamu.
-// Yang sudah ada: home ("/"), login ("/Login"), register ("/Register")
-// Yang BELUM ada file-nya (route masih perkiraan, buat dulu filenya):
-//   - registerMitra, dashboard, superAdminDashboard, adminDashboard
-//   - forgotPassword ("/ForgotPassword") -> lihat ForgotPasswordScreen.tsx
-// ====================================================================
 const ROUTES = {
   home: "/",
   register: "/Register",
-  registerMitra: "/register-mitra",
   forgotPassword: "/ForgotPassword",
-  superAdminDashboard: "/dashboard/superadmin",
-  adminDashboard: "/dashboard/admin",
   dashboard: "/dashboard",
 };
 
@@ -73,30 +63,35 @@ export default function LoginScreen() {
     try {
       const res = await fetch(`${API_URL}/api/auth/login`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Client-Platform": "mobile",
+        },
         body: JSON.stringify(formData),
       });
 
       const data = await res.json();
 
       if (data.success) {
-        // 1. Simpan sesi ke AsyncStorage
-        await AsyncStorage.setItem("user", JSON.stringify(data.user));
-        await AsyncStorage.setItem("user_session", JSON.stringify(data.user));
-        await AsyncStorage.setItem("auth_token", data.token);
+        const role = data.user?.role || data.role;
+        if (role !== "pelanggan") {
+          Alert.alert(
+            "Gunakan portal web",
+            "Akun admin bengkel dan superadmin harus masuk melalui portal web BengkelKu.",
+          );
+          return;
+        }
+
+        if (!data.token || !data.user) {
+          throw new Error("Respons login tidak berisi sesi yang valid.");
+        }
+
+        await setToken(data.token);
+        await setUser(data.user);
 
         Alert.alert("Akses Diberikan", data.message || "Berhasil masuk!");
 
-        // 2. Arahkan ke screen yang TEPAT berdasarkan Role (auto redirect)
-        if (data.role === "superadmin") {
-          router.replace(ROUTES.superAdminDashboard);
-        } else if (data.role === "admin_bengkel") {
-          router.replace(ROUTES.adminDashboard);
-        } else if (data.role === "pelanggan") {
-          router.replace(ROUTES.dashboard);
-        } else {
-          router.replace(ROUTES.home);
-        }
+        router.replace(ROUTES.dashboard);
       } else {
         Alert.alert("Otentikasi Gagal", data.message || "Kredensial tidak valid.");
       }
@@ -149,7 +144,7 @@ export default function LoginScreen() {
             <View style={styles.brandIcon}>
               <Wrench size={26} color="#FFFFFF" />
             </View>
-            <Text style={styles.brandText}>APEX GARAGE</Text>
+            <Text style={styles.brandText}>BengkelKu</Text>
           </View>
 
           <Text style={styles.heroTitle}>Welcome Back!</Text>
@@ -307,7 +302,7 @@ export default function LoginScreen() {
 
         {/* COPYRIGHT */}
         <Text style={styles.copyrightText}>
-          © {new Date().getFullYear()} APEX GARAGE. System Access.
+          © {new Date().getFullYear()} BengkelKu. System Access.
         </Text>
       </ScrollView>
     </SafeAreaView>

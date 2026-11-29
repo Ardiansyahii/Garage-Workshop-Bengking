@@ -16,11 +16,19 @@ export const getAllServices = async (req, res, next) => {
     let params = [];
     let countParams = [];
 
-    if (bengkel_id) {
+    const scopedBengkelId =
+      req.user.role === "admin_bengkel" ? req.user.bengkel_id : bengkel_id;
+    if (req.user.role === "admin_bengkel" && !scopedBengkelId) {
+      return res.status(403).json({
+        success: false,
+        message: "Akun admin belum terhubung ke bengkel.",
+      });
+    }
+    if (scopedBengkelId) {
       query += " AND bengkel_id = ?";
       countQuery += " AND bengkel_id = ?";
-      params.push(bengkel_id);
-      countParams.push(bengkel_id);
+      params.push(scopedBengkelId);
+      countParams.push(scopedBengkelId);
     }
     if (search) {
       query += " AND (service_name LIKE ? OR description LIKE ?)";
@@ -57,8 +65,10 @@ export const getAllServices = async (req, res, next) => {
 export const createService = async (req, res, next) => {
   try {
     const { bengkel_id, service_name, price, description } = req.body;
+    const targetBengkelId =
+      req.user.role === "admin_bengkel" ? req.user.bengkel_id : bengkel_id;
 
-    if (!bengkel_id || !service_name || !price) {
+    if (!targetBengkelId || !service_name?.trim() || !String(price || "").trim()) {
       return res.status(400).json({
         success: false,
         message: "ID Bengkel, Nama Layanan, dan Harga wajib diisi!",
@@ -67,7 +77,7 @@ export const createService = async (req, res, next) => {
 
     const [existingBengkel] = await db.query(
       "SELECT id FROM bengkels WHERE id = ?",
-      [bengkel_id],
+      [targetBengkelId],
     );
     if (existingBengkel.length === 0) {
       return res.status(400).json({
@@ -78,7 +88,7 @@ export const createService = async (req, res, next) => {
 
     await db.query(
       "INSERT INTO services (bengkel_id, service_name, price, description) VALUES (?, ?, ?, ?)",
-      [bengkel_id, service_name, price, description || ""],
+      [targetBengkelId, service_name.trim(), String(price).trim(), description || ""],
     );
 
     return res.status(201).json({
@@ -94,25 +104,56 @@ export const createService = async (req, res, next) => {
 // 3. DELETE: Hapus Layanan
 // ==========================================
 export const deleteService = async (req, res, next) => {
+  const connection = await db.getConnection();
+  let transactionStarted = false;
   try {
     const { id } = req.params;
 
-    const [existing] = await db.query(
-      "SELECT id FROM services WHERE id = ?",
-      [id],
+    const branchFilter = req.user.role === "admin_bengkel" ? " AND bengkel_id = ?" : "";
+    const params = req.user.role === "admin_bengkel"
+      ? [id, req.user.bengkel_id]
+      : [id];
+    await connection.beginTransaction();
+    transactionStarted = true;
+    const [existing] = await connection.query(
+      `SELECT id FROM services WHERE id = ?${branchFilter} FOR UPDATE`,
+      params,
     );
     if (existing.length === 0) {
+      await connection.rollback();
+      transactionStarted = false;
       return res
         .status(404)
         .json({ success: false, message: "Layanan tidak ditemukan!" });
     }
 
-    await db.query("DELETE FROM services WHERE id = ?", [id]);
+    const [existingBookings] = await connection.query(
+      "SELECT id FROM bookings WHERE service_id = ? LIMIT 1 FOR UPDATE",
+      [id],
+    );
+    if (existingBookings.length > 0) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(409).json({
+        success: false,
+        message: "Layanan memiliki riwayat booking dan tidak dapat dihapus.",
+      });
+    }
+
+    await connection.query(
+      `DELETE FROM services WHERE id = ?${branchFilter}`,
+      params,
+    );
+    await connection.commit();
+    transactionStarted = false;
 
     return res
       .status(200)
       .json({ success: true, message: "Layanan berhasil dihapus!" });
   } catch (error) {
+    if (transactionStarted) await connection.rollback();
     next(error);
+  } finally {
+    connection.release();
   }
 };

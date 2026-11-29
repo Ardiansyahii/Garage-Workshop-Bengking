@@ -34,7 +34,7 @@ import BottomNavBar from "../../components/Bottomnavbar";
 import { useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import DateTimePicker from "@react-native-community/datetimepicker";
-import API_URL from "../../config/api";
+import { fetchWithAuth } from "../../lib/api";
 
 const DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
@@ -42,6 +42,16 @@ const DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 const pad = (n) => String(n).padStart(2, "0");
 const toDateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const toTimeStr = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const parseLocalDate = (dateStr) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+  const [year, month, day] = dateStr.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+    ? date
+    : null;
+};
 
 // Input native browser (type="date" / "time") untuk platform web
 const WebInput = ({ inputRef, ...props }) =>
@@ -60,18 +70,6 @@ const formatRupiah = (value) => {
   return `Rp${number.toLocaleString("id-ID")}`;
 };
 
-// API Helper (sama pola dengan dashboard.jsx)
-const fetchWithAuth = async (url, options = {}) => {
-  const token = await AsyncStorage.getItem("auth_token");
-  const headers = {
-    "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...options.headers,
-  };
-  const response = await fetch(`${API_URL}${url}`, { ...options, headers });
-  return await response.json();
-};
-
 export default function BookingScreen() {
   const router = useRouter();
   // Params dikirim dari Dashboard saat user sudah pilih bengkel + layanan lewat modal
@@ -85,6 +83,8 @@ export default function BookingScreen() {
   const [bengkels, setBengkels] = useState([]);
   const [services, setServices] = useState([]);
   const [schedules, setSchedules] = useState([]);
+  const [availableSlots, setAvailableSlots] = useState([]);
+  const [isLoadingSlots, setIsLoadingSlots] = useState(false);
 
   // State Pemilihan
   const [selectedBengkel, setSelectedBengkel] = useState(null);
@@ -99,6 +99,7 @@ export default function BookingScreen() {
   // State Picker Tanggal / Jam
   const [picker, setPicker] = useState(null); // "date" | "time" | null
   const [tempValue, setTempValue] = useState(new Date()); // dipakai picker iOS
+  const availabilityRequestId = useRef(0);
   const dateInputRef = useRef(null); // web
   const timeInputRef = useRef(null); // web
 
@@ -119,13 +120,24 @@ export default function BookingScreen() {
         fetchWithAuth(`/api/services?bengkel_id=${bengkelId}`),
         fetchWithAuth(`/api/schedules/${bengkelId}`),
       ]);
-      const serviceList = serviceData?.success ? serviceData.data : [];
+      if (!serviceData?.success || !scheduleData?.success) {
+        throw new Error(
+          serviceData?.message ||
+            scheduleData?.message ||
+            "Gagal memuat layanan dan jadwal bengkel.",
+        );
+      }
+      const serviceList = serviceData.data || [];
       setServices(serviceList);
-      setSchedules(scheduleData?.success ? scheduleData.data : []);
+      setSchedules(scheduleData.data || []);
       return serviceList;
-    } catch (err) {
+    } catch (error) {
       setServices([]);
       setSchedules([]);
+      Alert.alert(
+        "Gagal Memuat Bengkel",
+        error.message || "Silakan coba lagi.",
+      );
       return [];
     }
   };
@@ -152,7 +164,10 @@ export default function BookingScreen() {
 
       try {
         const data = await fetchWithAuth(`/api/bengkels`);
-        const bengkelList = data?.success ? data.data || [] : [];
+        if (!data?.success) {
+          throw new Error(data?.message || "Gagal memuat daftar bengkel.");
+        }
+        const bengkelList = data.data || [];
         setBengkels(bengkelList);
 
         if (params?.bengkel_id) {
@@ -191,7 +206,10 @@ export default function BookingScreen() {
           setIsPrefilled(false);
         }
       } catch (err) {
-        // ignore
+        Alert.alert(
+          "Gagal Memuat Booking",
+          err.message || "Silakan coba lagi.",
+        );
       } finally {
         setIsLoading(false);
       }
@@ -205,6 +223,9 @@ export default function BookingScreen() {
   const handleSelectBengkel = async (bengkel) => {
     setSelectedBengkel(bengkel);
     setIsPrefilled(false);
+    availabilityRequestId.current += 1;
+    setAvailableSlots([]);
+    setIsLoadingSlots(false);
     setFormData((prev) => ({
       ...prev,
       service_id: "",
@@ -220,8 +241,11 @@ export default function BookingScreen() {
   const handleBackToBengkels = () => {
     setSelectedBengkel(null);
     setIsPrefilled(false);
+    availabilityRequestId.current += 1;
     setServices([]);
     setSchedules([]);
+    setAvailableSlots([]);
+    setIsLoadingSlots(false);
     setFormData({
       vehicle_name: "",
       license_plate: "",
@@ -262,9 +286,24 @@ export default function BookingScreen() {
   };
 
   // 4. Validasi Tanggal (Cek Hari Libur) — dipanggil saat format tanggal sudah lengkap (YYYY-MM-DD)
-  const validateDate = (dateStr) => {
-    const dateObj = new Date(dateStr);
-    if (isNaN(dateObj.getTime())) return;
+  const validateDate = async (dateStr) => {
+    const requestId = ++availabilityRequestId.current;
+    setAvailableSlots([]);
+    setIsLoadingSlots(false);
+    const dateObj = parseLocalDate(dateStr);
+    if (!dateObj) {
+      Alert.alert("Tanggal Tidak Valid", "Gunakan format tanggal yang valid.");
+      return;
+    }
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (dateObj < today) {
+      Alert.alert("Tanggal Sudah Lewat", "Pilih tanggal hari ini atau setelahnya.");
+      setFormData((prev) => ({ ...prev, booking_date: "", booking_time: "" }));
+      setAvailableSlots([]);
+      return;
+    }
 
     const dayName = DAYS[dateObj.getDay()];
     const schedule = schedules.find((s) => s.day_name === dayName);
@@ -275,14 +314,52 @@ export default function BookingScreen() {
         `Maaf, ${selectedBengkel?.name} tutup/libur pada hari ${dayName}. Silakan pilih tanggal lain.`
       );
       setFormData((prev) => ({ ...prev, booking_date: "", booking_time: "" }));
+      setAvailableSlots([]);
       return;
     }
 
     setFormData((prev) => ({ ...prev, booking_date: dateStr, booking_time: "" }));
+    setAvailableSlots([]);
+    setIsLoadingSlots(true);
+    try {
+      const data = await fetchWithAuth(
+        `/api/bookings/availability?bengkel_id=${selectedBengkel.id}&date=${encodeURIComponent(dateStr)}`,
+      );
+      if (requestId !== availabilityRequestId.current) return;
+      if (!data?.success) {
+        throw new Error(data?.message || "Gagal memuat slot booking.");
+      }
+      const slots = data.data || [];
+      setAvailableSlots(slots);
+      if (!slots.some((slot) => slot.available > 0)) {
+        Alert.alert(
+          "Tidak Ada Slot Tersedia",
+          "Bengkel tutup atau semua slot sudah penuh untuk tanggal tersebut.",
+        );
+      }
+    } catch (error) {
+      if (requestId !== availabilityRequestId.current) return;
+      setFormData((prev) => ({ ...prev, booking_date: "", booking_time: "" }));
+      Alert.alert(
+        "Gagal Memuat Slot",
+        error.message || "Silakan coba lagi.",
+      );
+    } finally {
+      if (requestId === availabilityRequestId.current) {
+        setIsLoadingSlots(false);
+      }
+    }
   };
 
   const handleDateChange = (text) => {
-    setFormData((prev) => ({ ...prev, booking_date: text }));
+    availabilityRequestId.current += 1;
+    setAvailableSlots([]);
+    setIsLoadingSlots(false);
+    setFormData((prev) => ({
+      ...prev,
+      booking_date: text,
+      booking_time: "",
+    }));
     if (text.length === 10) {
       validateDate(text);
     }
@@ -296,7 +373,11 @@ export default function BookingScreen() {
       return;
     }
 
-    const dateObj = new Date(formData.booking_date);
+    const dateObj = parseLocalDate(formData.booking_date);
+    if (!dateObj) {
+      setFormData((prev) => ({ ...prev, booking_time: "" }));
+      return;
+    }
     const schedule = schedules.find((s) => s.day_name === DAYS[dateObj.getDay()]);
 
     if (!schedule) {
@@ -316,6 +397,16 @@ export default function BookingScreen() {
       return;
     }
 
+    const slot = availableSlots.find((item) => item.time === timeStr);
+    if (!slot || slot.available <= 0) {
+      Alert.alert(
+        "Slot Tidak Tersedia",
+        "Pilih salah satu slot yang masih tersedia pada daftar.",
+      );
+      setFormData((prev) => ({ ...prev, booking_time: "" }));
+      return;
+    }
+
     setFormData((prev) => ({ ...prev, booking_time: timeStr }));
   };
 
@@ -328,8 +419,17 @@ export default function BookingScreen() {
 
   // 5b. Picker tanggal/jam (tanpa mengetik) — tetap lewat validateDate / validateTime
   const openPicker = (mode) => {
-    if (mode === "time" && !formData.booking_date) {
-      Alert.alert("Pilih Tanggal Dulu", "Silakan tentukan tanggal servis terlebih dahulu.");
+    if (mode === "time" && (!formData.booking_date || isLoadingSlots)) {
+      Alert.alert(
+        formData.booking_date ? "Memuat Slot" : "Pilih Tanggal Dulu",
+        formData.booking_date
+          ? "Tunggu sampai daftar slot selesai dimuat."
+          : "Silakan tentukan tanggal servis terlebih dahulu.",
+      );
+      return;
+    }
+    if (mode === "time" && !availableSlots.some((slot) => slot.available > 0)) {
+      Alert.alert("Tidak Ada Slot", "Tidak ada slot yang masih tersedia pada tanggal tersebut.");
       return;
     }
     if (Platform.OS === "web") {
@@ -373,6 +473,17 @@ export default function BookingScreen() {
       Alert.alert("Data Belum Lengkap", "Tanggal dan jam servis wajib diisi.");
       return;
     }
+    if (
+      !availableSlots.some(
+        (slot) => slot.time === formData.booking_time && slot.available > 0,
+      )
+    ) {
+      Alert.alert(
+        "Slot Tidak Tersedia",
+        "Pilih slot yang masih tersedia pada tanggal tersebut.",
+      );
+      return;
+    }
 
     const payload = {
       bengkel_id: selectedBengkel.id,
@@ -398,7 +509,10 @@ export default function BookingScreen() {
         Alert.alert("Gagal Booking", data.message || "Terjadi kesalahan.");
       }
     } catch (error) {
-      Alert.alert("Error Jaringan", "Gagal terhubung ke server.");
+      Alert.alert(
+        "Gagal Booking",
+        error.message || "Gagal terhubung ke server.",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -648,7 +762,11 @@ export default function BookingScreen() {
                         inputRef={timeInputRef}
                         type="time"
                         value={formData.booking_time}
-                        disabled={!formData.booking_date}
+                        disabled={
+                          !formData.booking_date ||
+                          isLoadingSlots ||
+                          !availableSlots.some((slot) => slot.available > 0)
+                        }
                         onChange={(e) => handleTimeChange(e.target.value)}
                       />
                     ) : (
@@ -657,12 +775,57 @@ export default function BookingScreen() {
                         placeholder="10:00"
                         placeholderTextColor="#a1a1aa"
                         value={formData.booking_time}
-                        editable={!!formData.booking_date}
+                        editable={
+                          !!formData.booking_date &&
+                          !isLoadingSlots &&
+                          availableSlots.some((slot) => slot.available > 0)
+                        }
                         maxLength={5}
                         onChangeText={handleTimeChange}
                       />
                     )}
                   </View>
+                  {isLoadingSlots ? (
+                    <ActivityIndicator
+                      size="small"
+                      color="#18181b"
+                      style={{ alignSelf: "flex-start", marginTop: 8 }}
+                    />
+                  ) : (
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+                      {availableSlots
+                        .filter((slot) => slot.available > 0)
+                        .map((slot) => (
+                          <TouchableOpacity
+                            key={slot.time}
+                            onPress={() =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                booking_time: slot.time,
+                              }))
+                            }
+                            style={{
+                              borderWidth: 1,
+                              borderColor:
+                                formData.booking_time === slot.time
+                                  ? "#18181b"
+                                  : "#d4d4d8",
+                              backgroundColor:
+                                formData.booking_time === slot.time
+                                  ? "#e4e4e7"
+                                  : "#ffffff",
+                              borderRadius: 8,
+                              paddingHorizontal: 10,
+                              paddingVertical: 7,
+                            }}
+                          >
+                            <Text style={{ color: "#18181b", fontSize: 12 }}>
+                              {slot.time} · sisa {slot.available}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                    </View>
+                  )}
                 </View>
 
                 {/* SUBMIT */}

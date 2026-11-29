@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Swal from "sweetalert2";
 import { motion, AnimatePresence } from "framer-motion";
-import Lenis from "lenis";
+import Lenis from "@studio-freight/lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
@@ -162,14 +162,11 @@ export default function RegisterMitra() {
     setIsLoading(true);
 
     try {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/register-mitra`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(formData),
-        },
-      );
+      const res = await fetch("/api/register-mitra", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
 
       const data = await res.json();
 
@@ -240,7 +237,7 @@ export default function RegisterMitra() {
               <Wrench className="w-4.5 h-4.5 text-white" />
             </div>
             <span className="text-zinc-900 font-extrabold tracking-tight text-lg">
-              APE<span className="text-zinc-500">X</span> GARAGE
+              Bengkel<span className="text-zinc-500">Ku</span>
             </span>
           </div>
         </div>
@@ -254,7 +251,7 @@ export default function RegisterMitra() {
             <img
               ref={heroImageRef}
               src="/banner-bg.png"
-              alt="Garage Background"
+              alt="Latar bengkel"
               className="w-full h-[125%] object-cover filter grayscale brightness-[0.35] contrast-125"
             />
             <div className="absolute inset-0 bg-gradient-to-r from-[#171717] via-[#171717]/80 to-transparent" />
@@ -281,7 +278,7 @@ export default function RegisterMitra() {
             </h1>
 
             <p className="text-zinc-300 text-sm md:text-base leading-relaxed max-w-lg">
-              Bergabunglah menjadi mitra APEX GARAGE. Pelanggan dapat menemukan
+              Bergabunglah menjadi mitra BengkelKu. Pelanggan dapat menemukan
               bengkel Anda dengan mudah, reservasi online, dan memantau status
               servis secara realtime.
             </p>
@@ -596,7 +593,7 @@ export default function RegisterMitra() {
               <Wrench className="w-3 h-3" />
             </div>
             <span>
-              &copy; {new Date().getFullYear()} APEX GARAGE. All rights
+              &copy; {new Date().getFullYear()} BengkelKu. All rights
               reserved.
             </span>
           </div>

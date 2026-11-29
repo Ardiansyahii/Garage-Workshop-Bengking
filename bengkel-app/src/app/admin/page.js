@@ -225,21 +225,26 @@ export default function AdminBengkelDashboard() {
     open_time: "08:00",
     close_time: "17:00",
     is_closed: false,
+    slot_capacity: 3,
   });
   const [isEditingSchedule, setIsEditingSchedule] = useState(false);
 
   const handleLogout = async () => {
     try {
-      await fetch("/api/auth/logout", {
+      const response = await fetch("/api/auth/logout", {
         method: "POST",
         credentials: "same-origin",
       });
-    } catch {
-      // ignore
+      if (!response.ok) throw new Error("Server gagal mengakhiri sesi.");
+      localStorage.removeItem("user");
+      window.location.replace("/login");
+    } catch (error) {
+      Swal.fire({
+        icon: "error",
+        title: "Logout gagal",
+        text: error.message || "Silakan coba lagi.",
+      });
     }
-    localStorage.removeItem("user");
-    document.cookie = "user_role=; path=/; max-age=0";
-    window.location.replace("/login");
   };
 
   // ==========================================
@@ -248,7 +253,7 @@ export default function AdminBengkelDashboard() {
   const fetchServices = useCallback(async () => {
     if (!user) return;
     const data = await fetchWithAuth(
-      `/api/services?bengkel_id=${user.bengkel_id}`,
+      `/api/services?limit=100&bengkel_id=${user.bengkel_id}`,
     );
     if (data?.success) setServices(data.data || []);
   }, [user]);
@@ -296,15 +301,36 @@ export default function AdminBengkelDashboard() {
   const fetchBookings = useCallback(async () => {
     if (!user) return;
     const data = await fetchWithAuth(
-      `/api/bookings?bengkel_id=${user.bengkel_id}&search=${searchQuery}`,
+      `/api/bookings?limit=100&search=${encodeURIComponent(searchQuery)}`,
     );
     if (data?.success) setBookings(data.data || []);
   }, [searchQuery, user]);
 
   const handleStatusChange = async (id, newStatus) => {
+    let reason;
+    if (newStatus === "Batal") {
+      const result = await Swal.fire({
+        title: "Batalkan booking?",
+        text: "Pembatalan langsung berlaku. Masukkan alasan untuk dicatat.",
+        input: "textarea",
+        inputAttributes: { maxlength: 500 },
+        inputPlaceholder: "Alasan pembatalan",
+        inputValidator: (value) =>
+          value?.trim() ? undefined : "Alasan pembatalan wajib diisi.",
+        showCancelButton: true,
+        confirmButtonText: "Batalkan booking",
+        cancelButtonText: "Kembali",
+        confirmButtonColor: "#dc2626",
+        background: "#09090b",
+        color: "#f4f4f5",
+      });
+      if (!result.isConfirmed) return;
+      reason = result.value.trim();
+    }
+
     const data = await fetchWithAuth(`/api/bookings/${id}/status`, {
       method: "PATCH",
-      body: JSON.stringify({ status: newStatus }),
+      body: JSON.stringify({ status: newStatus, reason }),
     });
     if (data.success) {
       fetchBookings();
@@ -339,7 +365,7 @@ export default function AdminBengkelDashboard() {
 
     // 1. Desain Kop / Judul Dokumen di dalam PDF
     doc.setFontSize(16);
-    doc.setTextColor(220, 38, 38); // Warna merah khas Apex Garage
+    doc.setTextColor(220, 38, 38); // Warna merah khas BengkelKu
     doc.text("LAPORAN ANTREAN & TRANSAKSI BENGKEL", 14, 20);
 
     doc.setFontSize(10);
@@ -514,7 +540,7 @@ export default function AdminBengkelDashboard() {
     if (!user) return undefined;
     const interval = setInterval(() => {
       fetchBookings();
-    }, 5000);
+    }, 30000);
     return () => clearInterval(interval);
   }, [user, fetchBookings]);
 
@@ -558,6 +584,7 @@ export default function AdminBengkelDashboard() {
       open_time: item.open_time ? item.open_time.substring(0, 5) : "08:00",
       close_time: item.close_time ? item.close_time.substring(0, 5) : "17:00",
       is_closed: item.is_closed === 1 || item.is_closed === true,
+      slot_capacity: item.slot_capacity || 3,
     });
     setIsEditingSchedule(true);
   };
@@ -586,6 +613,7 @@ export default function AdminBengkelDashboard() {
       open_time: "08:00",
       close_time: "17:00",
       is_closed: false,
+      slot_capacity: 3,
     });
     setIsEditingSchedule(false);
   };
@@ -643,7 +671,7 @@ export default function AdminBengkelDashboard() {
                 MITRA<span className="text-red-600">BENGKEL</span>
               </h1>
               <p className="text-[10px] text-zinc-500 font-mono mt-1">
-                DASHBOARD GARAGE SYSTEM
+                DASHBOARD BENGKELKU
               </p>
             </div>
           </div>
@@ -1412,6 +1440,7 @@ export default function AdminBengkelDashboard() {
                       </div>
 
                       {!formSchedule.is_closed && (
+                        <>
                         <div className="grid grid-cols-2 gap-4">
                           <div>
                             <label className="block text-zinc-400 font-bold mb-1.5 uppercase tracking-wider text-[10px]">
@@ -1448,6 +1477,26 @@ export default function AdminBengkelDashboard() {
                             />
                           </div>
                         </div>
+                        <div>
+                          <label className="block text-zinc-400 font-bold mb-1.5 uppercase tracking-wider text-[10px]">
+                            Kapasitas per Slot 1 Jam
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            max="100"
+                            required
+                            value={formSchedule.slot_capacity}
+                            onChange={(e) =>
+                              setFormSchedule({
+                                ...formSchedule,
+                                slot_capacity: Number(e.target.value),
+                              })
+                            }
+                            className="w-full bg-zinc-900/50 border border-zinc-800 p-3.5 rounded-xl text-sm text-white outline-none focus:border-red-600 transition-all"
+                          />
+                        </div>
+                        </>
                       )}
 
                       <div className="flex gap-3 pt-2">

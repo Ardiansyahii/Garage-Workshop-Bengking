@@ -1,7 +1,9 @@
 import path from "path";
+import { fileURLToPath } from "url";
 import dotenv from "dotenv";
 
-dotenv.config({ path: path.resolve(import.meta.dirname, "../.env") });
+const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(currentDirectory, "../.env") });
 
 const { default: app } = await import("./app.js");
 

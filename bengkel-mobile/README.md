@@ -1,50 +1,31 @@
-# Welcome to your Expo app 👋
+# BengkelKu Mobile
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplikasi pelanggan berbasis Expo/React Native untuk BengkelKu. Aplikasi menggunakan backend REST API yang sama dengan web; konfigurasi URL API ada di `config/api.js`.
 
-## Get started
+## Menjalankan lokal
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```powershell
+npm ci
+npm start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Pilih Android/iOS emulator atau web dari Expo CLI. Android emulator menggunakan `10.0.2.2` untuk mengakses host lokal; perangkat fisik harus menggunakan alamat IP komputer yang dapat dijangkau di jaringan yang sama. Pastikan backend dan MySQL berjalan terlebih dahulu.
 
-## Learn more
+## Sesi dan role
 
-To learn more about developing your project with Expo, look at the following resources:
+- Token native disimpan melalui Expo SecureStore; pada web, token memakai `sessionStorage`.
+- Data profil tersimpan di AsyncStorage dan token lama dimigrasikan saat sesi dibaca.
+- Login admin bengkel dan superadmin diarahkan ke portal web; mobile hanya untuk pelanggan.
+- Respons `401` menghapus sesi yang tidak valid. `403` menunjukkan akses ditolak dan tidak dianggap sebagai sesi kedaluwarsa.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Booking
 
-## Join the community
+Pelanggan dapat membuat booking, melihat status aktual, dan membatalkan atau mengubah jadwal hanya saat status `Menunggu`. Pembatalan dan reschedule langsung berlaku; keduanya meminta alasan maksimal 500 karakter. API/backend tetap menjadi sumber kebenaran atas kelayakan slot dan transisi status.
 
-Join our community of developers creating universal apps.
+## Validasi
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```powershell
+npm run lint
+```
+
+Dokumentasi project dan kontrak endpoint terdapat di root `README.md` serta `docs/API_REFERENCE.md`. Jangan menyimpan secret atau token di konfigurasi mobile.

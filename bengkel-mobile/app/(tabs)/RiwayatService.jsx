@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { fetchWithAuth } from "../../lib/api";
 import {
   Clock,
   Calendar,
@@ -25,23 +26,9 @@ import {
   XCircle,
   FileText,
   Ban,
-  AlertCircle,
   Wrench,
 } from "lucide-react-native";
 import BottomNavBar from "../../components/Bottomnavbar";
-import API_URL from "../../config/api";
-
-// API Helper pengganti fetchWithAuth
-const fetchWithAuth = async (url, options = {}) => {
-  const token = await AsyncStorage.getItem("auth_token");
-  const headers = {
-    "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...options.headers,
-  };
-  const response = await fetch(`${API_URL}${url}`, { ...options, headers });
-  return await response.json();
-};
 
 const MAX_CONTENT_WIDTH = 480;
 
@@ -51,6 +38,7 @@ export default function RiwayatServisScreen() {
   const [bookings, setBookings] = useState([]);
   const [activeTab, setActiveTab] = useState("Semua");
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   // Modal State untuk Cancel & Reschedule
   const [cancelModalVisible, setCancelModalVisible] = useState(false);
@@ -65,14 +53,11 @@ export default function RiwayatServisScreen() {
   });
 
   const tabs = [
-    "Semua",
-    "Pending",
-    "Menunggu Pembatalan",
-    "Menunggu Reschedule",
-    "Dikonfirmasi",
-    "Sedang Dikerjakan",
-    "Selesai",
-    "Dibatalkan",
+    { label: "Semua", value: "Semua" },
+    { label: "Menunggu", value: "Menunggu" },
+    { label: "Diproses", value: "Diproses" },
+    { label: "Selesai", value: "Selesai" },
+    { label: "Dibatalkan", value: "Batal" },
   ];
 
   // Initialize User Session
@@ -89,13 +74,14 @@ export default function RiwayatServisScreen() {
         const parsedUser = JSON.parse(storedUser);
         setUser(parsedUser);
         fetchBookings(parsedUser.id);
-      } catch (e) {
+      } catch (error) {
+        console.warn("Gagal memulihkan sesi riwayat booking:", error);
         router.replace("/login");
       }
     };
 
     initSession();
-  }, []);
+  }, [router]);
 
   // Polling data bookings
   useEffect(() => {
@@ -103,7 +89,7 @@ export default function RiwayatServisScreen() {
 
     const interval = setInterval(() => {
       fetchBookings(user.id);
-    }, 3000);
+    }, 30000);
 
     return () => clearInterval(interval);
   }, [user]);
@@ -113,9 +99,12 @@ export default function RiwayatServisScreen() {
       const data = await fetchWithAuth(`/api/bookings?user_id=${userId}`);
       if (data?.success) {
         setBookings(data.data);
+        setLoadError("");
+      } else {
+        setLoadError(data?.message || "Riwayat booking gagal dimuat.");
       }
-    } catch (err) {
-      // ignore or log
+    } catch (error) {
+      setLoadError(error.message || "Riwayat booking gagal dimuat.");
     } finally {
       setIsLoading(false);
     }
@@ -133,21 +122,20 @@ export default function RiwayatServisScreen() {
         method: "PATCH",
         body: JSON.stringify({
           booking_id: selectedBookingId,
-          reason: cancelReason,
+          reason: cancelReason.trim(),
         }),
       });
 
-      setCancelModalVisible(false);
-      setCancelReason("");
-
       if (data.success) {
-        Alert.alert("Pengajuan Terkirim", data.message);
+        setCancelModalVisible(false);
+        setCancelReason("");
+        Alert.alert("Booking dibatalkan", data.message);
         if (user) fetchBookings(user.id);
       } else {
         Alert.alert("Gagal", data.message || "Terjadi kesalahan.");
       }
     } catch (error) {
-      setCancelModalVisible(false);
+      console.warn("Gagal membatalkan booking:", error);
       Alert.alert("Kesalahan Jaringan", "Gagal terhubung ke server.");
     }
   };
@@ -162,7 +150,7 @@ export default function RiwayatServisScreen() {
     if (
       !rescheduleData.date ||
       !rescheduleData.time ||
-      !rescheduleData.reason
+      !rescheduleData.reason.trim()
     ) {
       Alert.alert("Perhatian", "Semua kolom tanggal, jam, dan alasan wajib diisi!");
       return;
@@ -175,21 +163,20 @@ export default function RiwayatServisScreen() {
           booking_id: selectedBookingId,
           new_date: rescheduleData.date,
           new_time: rescheduleData.time,
-          reason: rescheduleData.reason,
+          reason: rescheduleData.reason.trim(),
         }),
       });
 
-      setRescheduleModalVisible(false);
-      setRescheduleData({ date: "", time: "", reason: "" });
-
       if (data.success) {
-        Alert.alert("Berhasil Diajukan", data.message);
+        setRescheduleModalVisible(false);
+        setRescheduleData({ date: "", time: "", reason: "" });
+        Alert.alert("Jadwal diperbarui", data.message);
         if (user) fetchBookings(user.id);
       } else {
         Alert.alert("Gagal", data.message || "Terjadi kesalahan.");
       }
     } catch (err) {
-      setRescheduleModalVisible(false);
+      console.warn("Gagal mengubah jadwal booking:", err);
       Alert.alert("Kesalahan Jaringan", "Gagal terhubung ke server.");
     }
   };
@@ -198,58 +185,31 @@ export default function RiwayatServisScreen() {
     if (activeTab === "Semua") return true;
     return booking.status === activeTab;
   });
+  const activeTabLabel =
+    tabs.find((tab) => tab.value === activeTab)?.label || "Semua";
 
   // Ringkasan: dihitung langsung dari data bookings yang sudah ada
   const totalBookings = bookings.length;
   const totalSelesai = bookings.filter((b) => b.status === "Selesai").length;
-  const totalDibatalkan = bookings.filter(
-    (b) => b.status === "Dibatalkan" || b.status === "Cancelled"
-  ).length;
+  const totalDibatalkan = bookings.filter((booking) => booking.status === "Batal").length;
 
   // Badge status: warna lembut (kuning = menunggu, biru = diproses,
   // hijau = berhasil, merah = gagal/batal)
   const renderStatusBadge = (status) => {
     switch (status) {
-      case "Pending":
+      case "Menunggu":
         return (
           <View style={[styles.badge, styles.badgePending]}>
             <Clock size={12} color="#b45309" />
-            <Text style={[styles.badgeText, { color: "#b45309" }]}>Pending</Text>
+            <Text style={[styles.badgeText, { color: "#b45309" }]}>Menunggu</Text>
           </View>
         );
-      case "Menunggu Pembatalan":
-        return (
-          <View style={[styles.badge, styles.badgeOrange]}>
-            <AlertCircle size={12} color="#c2410c" />
-            <Text style={[styles.badgeText, { color: "#c2410c" }]}>
-              Menunggu Pembatalan
-            </Text>
-          </View>
-        );
-      case "Menunggu Reschedule":
-        return (
-          <View style={[styles.badge, styles.badgeOrange]}>
-            <Calendar size={12} color="#c2410c" />
-            <Text style={[styles.badgeText, { color: "#c2410c" }]}>
-              Menunggu Reschedule
-            </Text>
-          </View>
-        );
-      case "Dikonfirmasi":
+      case "Diproses":
         return (
           <View style={[styles.badge, styles.badgeBlue]}>
             <CheckCircle2 size={12} color="#1d4ed8" />
             <Text style={[styles.badgeText, { color: "#1d4ed8" }]}>
-              Dikonfirmasi
-            </Text>
-          </View>
-        );
-      case "Sedang Dikerjakan":
-        return (
-          <View style={[styles.badge, styles.badgeBlue]}>
-            <Wrench size={12} color="#1d4ed8" />
-            <Text style={[styles.badgeText, { color: "#1d4ed8" }]}>
-              Sedang Dikerjakan
+              Diproses
             </Text>
           </View>
         );
@@ -260,8 +220,7 @@ export default function RiwayatServisScreen() {
             <Text style={[styles.badgeText, { color: "#15803d" }]}>Selesai</Text>
           </View>
         );
-      case "Dibatalkan":
-      case "Cancelled":
+      case "Batal":
         return (
           <View style={[styles.badge, styles.badgeRed]}>
             <XCircle size={12} color="#b91c1c" />
@@ -309,6 +268,27 @@ export default function RiwayatServisScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {loadError ? (
+          <View
+            accessibilityRole="alert"
+            style={{
+              marginBottom: 16,
+              padding: 12,
+              borderRadius: 12,
+              backgroundColor: "#fef2f2",
+            }}
+          >
+            <Text style={{ color: "#b91c1c", marginBottom: 8 }}>
+              {loadError}
+            </Text>
+            <TouchableOpacity onPress={() => user && fetchBookings(user.id)}>
+              <Text style={{ color: "#18181b", fontWeight: "700" }}>
+                Coba lagi
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
         {/* RINGKASAN (data nyata dari daftar booking) */}
         <View style={styles.statRow}>
           <View style={styles.statCard}>
@@ -333,18 +313,18 @@ export default function RiwayatServisScreen() {
           contentContainerStyle={styles.tabsContent}
         >
           {tabs.map((tab) => {
-            const isActive = activeTab === tab;
+            const isActive = activeTab === tab.value;
             return (
               <TouchableOpacity
-                key={tab}
+                key={tab.value}
                 activeOpacity={0.7}
-                onPress={() => setActiveTab(tab)}
+                onPress={() => setActiveTab(tab.value)}
                 style={[styles.tabButton, isActive && styles.tabButtonActive]}
               >
                 <Text
                   style={[styles.tabText, isActive && styles.tabTextActive]}
                 >
-                  {tab}
+                  {tab.label}
                 </Text>
               </TouchableOpacity>
             );
@@ -359,7 +339,7 @@ export default function RiwayatServisScreen() {
                 <FileText size={32} color="#18181b" />
               </View>
               <Text style={styles.emptyTitle}>
-                Belum Ada Riwayat ({activeTab})
+                Belum Ada Riwayat ({activeTabLabel})
               </Text>
               <Text style={styles.emptyDescription}>
                 Kamu belum memiliki riwayat reservasi servis kendaraan dengan
@@ -389,7 +369,7 @@ export default function RiwayatServisScreen() {
                 <View style={styles.cardBody}>
                   <View style={styles.serviceInfo}>
                     <Text style={styles.serviceType}>
-                      {booking.service_type}
+                      {booking.service_name || "Layanan tidak tersedia"}
                     </Text>
                     <View style={styles.vehicleRow}>
                       <View style={styles.vehiclePill}>
@@ -406,6 +386,23 @@ export default function RiwayatServisScreen() {
                     </View>
                   </View>
 
+                  {booking.cancellation_reason ||
+                  booking.latest_reschedule_reason ? (
+                    <View style={styles.reasonInfo}>
+                      {booking.cancellation_reason ? (
+                        <Text style={styles.reasonText}>
+                          Alasan pembatalan: {booking.cancellation_reason}
+                        </Text>
+                      ) : null}
+                      {booking.latest_reschedule_reason ? (
+                        <Text style={styles.reasonText}>
+                          Alasan perubahan jadwal:{" "}
+                          {booking.latest_reschedule_reason}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : null}
+
                   {/* JADWAL & ACTION BUTTONS */}
                   <View style={styles.cardFooter}>
                     <View style={styles.scheduleBox}>
@@ -421,8 +418,7 @@ export default function RiwayatServisScreen() {
                       </View>
                     </View>
 
-                    {(booking.status === "Pending" ||
-                      booking.status === "Dikonfirmasi") && (
+                    {booking.status === "Menunggu" && (
                       <View style={styles.actionButtons}>
                         <TouchableOpacity
                           activeOpacity={0.7}
@@ -453,7 +449,7 @@ export default function RiwayatServisScreen() {
                     )}
                   </View>
 
-                  {booking.status === "Sedang Dikerjakan" && (
+                  {booking.status === "Diproses" && (
                     <View style={styles.workingNotice}>
                       <Wrench size={14} color="#1d4ed8" />
                       <Text style={styles.workingNoticeText}>
@@ -488,6 +484,7 @@ export default function RiwayatServisScreen() {
             <TextInput
               value={cancelReason}
               onChangeText={setCancelReason}
+              maxLength={500}
               placeholder="Contoh: Ada keperluan mendadak..."
               placeholderTextColor="#a1a1aa"
               multiline
@@ -561,6 +558,7 @@ export default function RiwayatServisScreen() {
                 onChangeText={(val) =>
                   setRescheduleData((p) => ({ ...p, reason: val }))
                 }
+                maxLength={500}
                 placeholder="Contoh: Ada halangan mendadak..."
                 placeholderTextColor="#a1a1aa"
                 multiline
@@ -815,6 +813,13 @@ const styles = StyleSheet.create({
   },
   serviceInfo: {
     gap: 8,
+  },
+  reasonInfo: {
+    gap: 4,
+  },
+  reasonText: {
+    color: "#52525b",
+    fontSize: 12,
   },
   serviceType: {
     fontSize: 17,

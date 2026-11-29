@@ -5,6 +5,12 @@ import { verifyToken, authorizeRole } from "../../shared/middlewares/auth.js";
 
 // GET /api/bookings -> Semua yang login bisa melihat
 router.get("/", verifyToken, bookingController.getAllBookings);
+router.get(
+  "/availability",
+  verifyToken,
+  authorizeRole("pelanggan"),
+  bookingController.getAvailableSlots,
+);
 
 // POST /api/bookings -> Pelanggan bisa membuat pesanan
 router.post(
@@ -12,6 +18,32 @@ router.post(
   verifyToken,
   authorizeRole("pelanggan"),
   bookingController.createBooking,
+);
+
+router.patch(
+  "/:id/cancel",
+  verifyToken,
+  authorizeRole("pelanggan"),
+  bookingController.cancelOwnBooking,
+);
+router.patch(
+  "/cancel",
+  verifyToken,
+  authorizeRole("pelanggan"),
+  bookingController.cancelOwnBooking,
+);
+
+router.patch(
+  "/:id/reschedule",
+  verifyToken,
+  authorizeRole("pelanggan"),
+  bookingController.rescheduleOwnBooking,
+);
+router.patch(
+  "/reschedule",
+  verifyToken,
+  authorizeRole("pelanggan"),
+  bookingController.rescheduleOwnBooking,
 );
 
 // PATCH /api/bookings/:id/status -> Admin bengkel update status

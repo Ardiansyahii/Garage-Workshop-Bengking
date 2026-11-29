@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Swal from "sweetalert2";
@@ -8,22 +8,18 @@ import { Wrench, ShieldCheck, ArrowLeft, ArrowRight } from "lucide-react";
 
 function VerifyContent() {
   const searchParams = useSearchParams();
-  const [whatsapp, setWhatsapp] = useState("");
+  const [whatsapp, setWhatsapp] = useState(
+    () => searchParams.get("whatsapp") || "",
+  );
   const [otp, setOtp] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-
-  useEffect(() => {
-    const waParam = searchParams.get("whatsapp");
-    if (waParam) setWhatsapp(waParam);
-  }, [searchParams]);
 
   const handleVerify = async (e) => {
     e.preventDefault();
     setIsLoading(true);
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
-      const res = await fetch(`${apiUrl}/api/auth/verify-otp`, {
+      const res = await fetch("/api/auth/verify-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ whatsapp, otp }),

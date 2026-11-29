@@ -33,6 +33,7 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react-native";
+import API_URL from "../../config/api";
 
 // Lebar konten dibatasi agar tetap proporsional di web / tablet.
 // Di HP (layar < 440) nilainya sama dengan lebar layar seperti sebelumnya.
@@ -44,7 +45,6 @@ const SCREEN_WIDTH = Math.min(WINDOW_WIDTH, MAX_CONTENT_WIDTH);
 const FORM_PAGE_WIDTH = SCREEN_WIDTH - 40;
 
 const MIN_PASSWORD_LENGTH = 8; // samakan dengan backend (resetPassword minimal 8)
-import API_URL from "../../config/api";
 
 const ROUTES = {
   home: "/",
@@ -355,7 +355,7 @@ export default function RegisterOnboardingScreen() {
         <View style={styles.logoIcon}>
           <Wrench size={22} color="#FFFFFF" />
         </View>
-        <Text style={styles.logoText}>APEX GARAGE</Text>
+        <Text style={styles.logoText}>BengkelKu</Text>
       </Animated.View>
 
       <ScrollView
@@ -474,7 +474,7 @@ export default function RegisterOnboardingScreen() {
         <View style={styles.logoIcon}>
           <Wrench size={22} color="#FFFFFF" />
         </View>
-        <Text style={styles.logoText}>APEX GARAGE</Text>
+        <Text style={styles.logoText}>BengkelKu</Text>
       </View>
 
       <View style={styles.formCard}>
@@ -661,7 +661,7 @@ export default function RegisterOnboardingScreen() {
       </View>
 
       <Text style={styles.footerText}>
-        © {new Date().getFullYear()} APEX GARAGE. All rights reserved.
+        © {new Date().getFullYear()} BengkelKu. All rights reserved.
       </Text>
     </View>
   );

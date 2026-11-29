@@ -1,4 +1,5 @@
 import db from "../../shared/config/db.js";
+import { updateStatus } from "../bookings/bookings.controller.js";
 
 // ==========================================
 // 1. GET: Ambil Semua Data Booking (Superadmin) dengan Pagination
@@ -68,40 +69,7 @@ export const getAllSuperadminBookings = async (req, res, next) => {
 // 2. PUT: Ubah Status Booking (Superadmin)
 // ==========================================
 export const updateSuperadminBookingStatus = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const { status } = req.body;
-
-    const validStatuses = ["Menunggu", "Diproses", "Selesai", "Batal"];
-    if (!validStatuses.includes(status)) {
-      return res.status(400).json({
-        success: false,
-        message: "Status tidak valid! Status harus salah satu dari: Menunggu, Diproses, Selesai, Batal.",
-      });
-    }
-
-    const [existing] = await db.query(
-      "SELECT id FROM bookings WHERE id = ?",
-      [id],
-    );
-    if (existing.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "Booking tidak ditemukan!",
-      });
-    }
-
-    await db.query("UPDATE bookings SET status = ? WHERE id = ?", [
-      status,
-      id,
-    ]);
-
-    return res
-      .status(200)
-      .json({ success: true, message: "Status pesanan berhasil diperbarui!" });
-  } catch (error) {
-    next(error);
-  }
+  return updateStatus(req, res, next);
 };
 
 // ==========================================

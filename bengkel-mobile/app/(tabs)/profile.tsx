@@ -29,16 +29,14 @@ import {
   Check,
   ShieldCheck,
 } from 'lucide-react-native';
-import API_URL, { API_BASE_URL } from "../../config/api";
+import { getToken, setUser as setStoredUser, clearSession } from "../../lib/storage";
+import { fetchWithAuth } from "../../lib/api";
 
 const STORAGE_KEYS = {
-  TOKEN: 'token',
-  AUTH_TOKEN: 'auth_token',
   USER: 'user',
-  USER_SESSION: 'user_session',
 };
 
-const OTP_LENGTH = 4;
+const OTP_LENGTH = 6;
 
 // Palet sama dengan halaman Forgot Password / Dashboard / Booking
 const COLORS = {
@@ -117,28 +115,27 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
     try {
       setLoading(true);
       const storedUser = await AsyncStorage.getItem(STORAGE_KEYS.USER);
-      const token =
-        (await AsyncStorage.getItem(STORAGE_KEYS.AUTH_TOKEN)) ||
-        (await AsyncStorage.getItem(STORAGE_KEYS.TOKEN));
+      const token = await getToken();
 
       if (storedUser) setUser(JSON.parse(storedUser));
 
       if (token) {
-        const res = await fetch(`${API_BASE_URL}/users/profile`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const data = await res.json();
-        if (res.ok && data?.success && data?.user) {
+        const data = await fetchWithAuth('/api/users/profile');
+        if (data?.success && data?.user) {
           setUser(data.user);
-          await AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(data.user));
+          await setStoredUser(data.user);
         }
       }
     } catch (err) {
-      console.warn('Gagal memuat profile dari API, menggunakan data lokal:', err);
+      if (err.message === 'SESSION_EXPIRED') {
+        router.replace('/Login');
+      } else {
+        console.warn('Gagal memuat profile dari API:', err);
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     loadUser();
@@ -187,20 +184,14 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
 
   // Kirim request OTP ke backend (dipakai saat submit form edit & saat resend)
   const requestOtp = async (): Promise<boolean> => {
-    const token =
-      (await AsyncStorage.getItem(STORAGE_KEYS.AUTH_TOKEN)) ||
-      (await AsyncStorage.getItem(STORAGE_KEYS.TOKEN));
-
-    const otpRes = await fetch(`${API_BASE_URL}/users/profile/request-update-otp`, {
+    const otpData = await fetchWithAuth('/api/users/profile/request-update-otp', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({
         name: formName.trim() !== user?.name ? formName.trim() : undefined,
         password: formPassword || undefined,
       }),
     });
-    const otpData = await otpRes.json();
-    if (!otpRes.ok || !otpData?.success) {
+    if (!otpData?.success) {
       throw new Error(otpData?.message || 'Gagal mengirim OTP');
     }
     return true;
@@ -250,30 +241,24 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
   };
 
   const handleVerifyOtp = useCallback(async () => {
-    if (!/^[0-9]{4}$/.test(formOtp.trim())) {
-      setFormErrors({ otp: 'OTP harus terdiri dari 4 angka' });
+    if (!/^[0-9]{6}$/.test(formOtp.trim())) {
+      setFormErrors({ otp: 'OTP harus terdiri dari 6 angka' });
       return;
     }
     try {
       setVerifying(true);
-      const token =
-        (await AsyncStorage.getItem(STORAGE_KEYS.AUTH_TOKEN)) ||
-        (await AsyncStorage.getItem(STORAGE_KEYS.TOKEN));
-
-      const res = await fetch(`${API_BASE_URL}/users/profile`, {
+      const data = await fetchWithAuth('/api/users/profile', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ otp: formOtp.trim() }),
       });
-      const data = await res.json();
 
-      if (!res.ok || !data?.success) {
+      if (!data?.success) {
         throw new Error(data?.message || 'Kode OTP tidak valid');
       }
 
       const updatedUser: UserData = data.user;
       setUser(updatedUser);
-      await AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(updatedUser));
+      await setStoredUser(updatedUser);
 
       setOtpModalVisible(false);
       setFormOtp('');
@@ -288,7 +273,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
     }
   }, [formOtp]);
 
-  // Auto-verify begitu 4 digit sudah terisi semua
+  // Auto-verify begitu 6 digit sudah terisi semua
   useEffect(() => {
     if (otpModalVisible && formOtp.length === OTP_LENGTH && !verifying && !resending) {
       handleVerifyOtp();
@@ -299,12 +284,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
   // Proses logout yang sebenarnya (dipakai web & native)
   const performLogout = async () => {
     try {
-      await AsyncStorage.multiRemove([
-        STORAGE_KEYS.TOKEN,
-        STORAGE_KEYS.AUTH_TOKEN,
-        STORAGE_KEYS.USER,
-        STORAGE_KEYS.USER_SESSION,
-      ]);
+      await clearSession();
     } catch (err) {
       console.warn('Gagal menghapus sesi lokal:', err);
     } finally {
@@ -376,7 +356,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
           <Text style={styles.userName}>{user?.name || '-'}</Text>
           <View style={styles.badge}>
             <ShieldCheck color={COLORS.ink} size={14} />
-            <Text style={styles.badgeText}>{user?.role ? capitalize(user.role) : '-'} · Apex Garage</Text>
+            <Text style={styles.badgeText}>{user?.role ? capitalize(user.role) : '-'} · BengkelKu</Text>
           </View>
         </View>
 
@@ -395,7 +375,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
           <Text style={styles.logoutBtnText}>Keluar</Text>
         </TouchableOpacity>
 
-        <Text style={styles.copyright}>© {new Date().getFullYear()} APEX GARAGE. System Access.</Text>
+        <Text style={styles.copyright}>© {new Date().getFullYear()} BengkelKu. System Access.</Text>
       </ScrollView>
 
       {/* ============ MODAL 1: EDIT PROFILE ============ */}
@@ -485,7 +465,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
             ) : null}
 
             <Text style={styles.otpHelperText}>
-              Masukkan 4 digit kode OTP yang sudah dikirim ke WhatsApp {user?.whatsapp || 'Anda'}.
+              Masukkan 6 digit kode OTP yang sudah dikirim ke WhatsApp {user?.whatsapp || 'Anda'}.
             </Text>
 
             <OtpBoxInput value={formOtp} onChange={setFormOtp} error={!!formErrors.otp} disabled={verifying} />

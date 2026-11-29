@@ -1,17 +1,20 @@
 -- ==========================================
--- BENGKEL_DB - COMPLETE CLEAN SCHEMA
+-- BENGKELKU - COMPLETE SCHEMA FOR A NEW DATABASE
 -- Jalankan di MySQL Workbench:
 --   1. Buka MySQL Workbench
---   2. Koneksi ke localhost (root)
+--   2. Koneksi ke server MySQL
 --   3. File > Open SQL Script > pilih file ini
---   4. Klik Lightning icon (Execute) atau Ctrl+Shift+Enter
+--   4. Klik Execute (petir)
+-- Script ini membuat schema kosong tanpa akun/demo data. Jangan gunakan
+-- sebagai upgrade untuk database existing; gunakan migration yang sesuai.
 -- ==========================================
 
 -- ==========================================
--- 0. RESET DATABASE
+-- 0. DATABASE
 -- ==========================================
-DROP DATABASE IF EXISTS bengkel_db;
-CREATE DATABASE bengkel_db;
+CREATE DATABASE IF NOT EXISTS bengkel_db
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
 USE bengkel_db;
 
 -- ==========================================
@@ -74,10 +77,14 @@ CREATE TABLE bookings (
   bengkel_id INT NOT NULL,
   vehicle_id INT NOT NULL,
   service_id INT NOT NULL,
+  service_price_snapshot VARCHAR(50) NULL,
+  service_price_snapshot_source ENUM('booking', 'migration') NULL,
   booking_date DATE NOT NULL,
   booking_time TIME NOT NULL,
   booking_code VARCHAR(20) NOT NULL,
   status ENUM('Menunggu', 'Diproses', 'Selesai', 'Batal') DEFAULT 'Menunggu',
+  cancellation_reason VARCHAR(500) NULL,
+  latest_reschedule_reason VARCHAR(500) NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_bookings_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT fk_bookings_bengkel FOREIGN KEY (bengkel_id) REFERENCES bengkels(id) ON DELETE CASCADE,
@@ -95,6 +102,7 @@ CREATE TABLE schedules (
   open_time TIME NOT NULL,
   close_time TIME NOT NULL,
   is_closed TINYINT(1) DEFAULT 0,
+  slot_capacity INT NOT NULL DEFAULT 3,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT uk_schedules_bengkel_day UNIQUE (bengkel_id, day_name),
   CONSTRAINT fk_schedules_bengkel FOREIGN KEY (bengkel_id) REFERENCES bengkels(id) ON DELETE CASCADE
@@ -128,64 +136,13 @@ CREATE INDEX idx_bookings_user_id ON bookings(user_id);
 CREATE INDEX idx_bookings_bengkel_id ON bookings(bengkel_id);
 CREATE INDEX idx_bookings_status ON bookings(status);
 CREATE INDEX idx_bookings_date_time ON bookings(booking_date, booking_time);
+CREATE INDEX idx_bookings_slot ON bookings(bengkel_id, booking_date, booking_time, status);
 CREATE INDEX idx_bookings_code ON bookings(booking_code);
 CREATE INDEX idx_mitra_requests_status ON mitra_requests(status);
 CREATE INDEX idx_mitra_requests_whatsapp_status ON mitra_requests(whatsapp, status);
 
 -- ==========================================
--- 9. DATA DUMMY
--- ==========================================
-
--- Superadmin (password: Admin123!)
-INSERT INTO users (name, whatsapp, password, role) VALUES 
-('Super Administrator', '000000', '$2b$10$Nkf8CpaukmAnu/h09q/pPufR7GhGZv2Vp5V2BdAMplmeZ0eSEqp5e', 'superadmin');
-
--- Bengkel
-INSERT INTO bengkels (id, name, address, phone) VALUES 
-(50, 'Bengkel Motor Maju Jaya', 'Jl. Jenderal Sudirman No. 12, Jakarta', '081234567890'),
-(51, 'Auto Mobil Sentosa', 'Jl. Gatot Subroto No. 88, Bandung', '089876543210');
-
--- Admin Bengkel (password: Admin123!)
-INSERT INTO users (id, name, whatsapp, password, role, bengkel_id) VALUES 
-(50, 'Budi (Admin Maju Jaya)', '08111111111', '$2b$10$Nkf8CpaukmAnu/h09q/pPufR7GhGZv2Vp5V2BdAMplmeZ0eSEqp5e', 'admin_bengkel', 50),
-(51, 'Siti (Admin Sentosa)', '08222222222', '$2b$10$Nkf8CpaukmAnu/h09q/pPufR7GhGZv2Vp5V2BdAMplmeZ0eSEqp5e', 'admin_bengkel', 51);
-
--- Pelanggan (password: Admin123!)
-INSERT INTO users (id, name, whatsapp, password, role, bengkel_id) VALUES 
-(52, 'Andi Setiawan', '08333333333', '$2b$10$Nkf8CpaukmAnu/h09q/pPufR7GhGZv2Vp5V2BdAMplmeZ0eSEqp5e', 'pelanggan', NULL),
-(53, 'Rina Melati', '08444444444', '$2b$10$Nkf8CpaukmAnu/h09q/pPufR7GhGZv2Vp5V2BdAMplmeZ0eSEqp5e', 'pelanggan', NULL);
-
--- Layanan
-INSERT INTO services (bengkel_id, service_name, price, description) VALUES 
-(50, 'Servis Rutin (Ganti Oli)', 'Rp 50.000', 'Ganti oli mesin dan pengecekan standar'),
-(50, 'Servis CVT Matic', 'Rp 85.000', 'Pembersihan ruang CVT dan grease'),
-(51, 'Tune Up Mobil', 'Rp 250.000', 'Pengecekan busi, filter, dan injektor'),
-(51, 'Spooring & Balancing', 'Rp 150.000', 'Penyelarasan ban roda 4');
-
--- Kendaraan
-INSERT INTO vehicles (user_id, vehicle_name, license_plate) VALUES 
-(52, 'Yamaha NMAX 2022', 'B 1234 XYZ'),
-(52, 'Honda Vario 150', 'B 9876 ABC'),
-(53, 'Toyota Avanza G', 'D 4567 DEF');
-
--- Jadwal
-INSERT INTO schedules (bengkel_id, day_name, open_time, close_time, is_closed) VALUES 
-(50, 'Senin', '08:00:00', '17:00:00', 0),
-(50, 'Selasa', '08:00:00', '17:00:00', 0),
-(50, 'Sabtu', '08:00:00', '15:00:00', 0),
-(50, 'Minggu', '00:00:00', '00:00:00', 1),
-(51, 'Senin', '09:00:00', '18:00:00', 0),
-(51, 'Selasa', '09:00:00', '18:00:00', 0);
-
--- Booking
-INSERT INTO bookings (user_id, bengkel_id, vehicle_id, service_id, booking_date, booking_time, booking_code, status) VALUES 
-(52, 50, 1, 1, '2026-07-30', '09:00:00', 'APEX-TEST0001', 'Menunggu'),
-(53, 51, 3, 3, '2026-07-31', '13:00:00', 'APEX-TEST0002', 'Diproses'),
-(52, 50, 1, 2, '2026-07-28', '10:00:00', 'APEX-TEST0003', 'Selesai'),
-(53, 50, 3, 1, '2026-07-29', '11:00:00', 'APEX-TEST0004', 'Batal');
-
--- ==========================================
--- 10. VERIFIKASI
+-- 9. VERIFIKASI
 -- ==========================================
 SHOW TABLES;
 SELECT '=== Database bengkel_db berhasil dibuat! ===' as hasil;

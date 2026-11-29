@@ -34,20 +34,21 @@ export const fetchWithAuth = async (endpoint, options = {}) => {
 
     clearTimeout(timeoutId);
 
-    // Handle 401/403 — token expired atau invalid
-    if (response.status === 401 || response.status === 403) {
+    if (response.status === 401) {
       await clearSession();
       throw new Error("SESSION_EXPIRED");
     }
 
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.message || `Request gagal (${response.status})`);
-    }
-
     if (response.status === 204) return null;
 
-    return response.json();
+    const responseData = await response.json();
+    if (!response.ok) {
+      throw new Error(
+        responseData.message || `Request gagal (${response.status})`,
+      );
+    }
+
+    return responseData;
   } catch (error) {
     clearTimeout(timeoutId);
 

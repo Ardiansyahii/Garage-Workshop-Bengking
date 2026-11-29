@@ -180,8 +180,9 @@ export const verifyOtp = async (req, res, next) => {
 export const login = async (req, res, next) => {
   try {
     const { whatsapp, password } = req.body;
+    const normalizedWhatsapp = getNormalizedWhatsapp(whatsapp);
 
-    if (!whatsapp || !password) {
+    if (!normalizedWhatsapp || !password) {
       return res.status(400).json({
         success: false,
         message: "Nomor WhatsApp dan password wajib diisi!",
@@ -189,8 +190,8 @@ export const login = async (req, res, next) => {
     }
 
     const [users] = await db.query(
-      "SELECT id, name, whatsapp, password, role, bengkel_id FROM users WHERE whatsapp = ?",
-      [whatsapp],
+      "SELECT id, name, whatsapp, password, role, bengkel_id FROM users WHERE whatsapp IN (?, ?) ORDER BY (whatsapp = ?) DESC LIMIT 1",
+      [normalizedWhatsapp, whatsapp.trim(), normalizedWhatsapp],
     );
 
     if (users.length === 0) {
@@ -225,16 +226,7 @@ export const login = async (req, res, next) => {
       path: "/",
     });
 
-    // Set role cookie (readable by middleware untuk route protection)
-    res.cookie("user_role", user.role, {
-      httpOnly: false, // Middleware perlu baca ini
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 24 * 60 * 60 * 1000,
-      path: "/",
-    });
-
-    return res.status(200).json({
+    const response = {
       success: true,
       message: `Login berhasil sebagai ${user.role}!`,
       role: user.role,
@@ -245,7 +237,12 @@ export const login = async (req, res, next) => {
         role: user.role,
         bengkel_id: user.bengkel_id,
       },
-    });
+    };
+    if (req.get("X-Client-Platform") === "mobile") {
+      response.token = token;
+    }
+
+    return res.status(200).json(response);
   } catch (error) {
     next(error);
   }
@@ -271,9 +268,9 @@ export const requestPasswordResetOtp = async (req, res, next) => {
     );
 
     if (users.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "Nomor WhatsApp tidak terdaftar.",
+      return res.status(200).json({
+        success: true,
+        message: "Jika nomor tersebut terdaftar, kode OTP akan dikirim ke WhatsApp.",
       });
     }
 
@@ -281,11 +278,13 @@ export const requestPasswordResetOtp = async (req, res, next) => {
     passwordResetStore.set(normalizedWhatsapp, {
       otp,
       expiresAt: Date.now() + OTP_TTL_MS,
+      attempts: 0,
+      lockedUntil: null,
     });
 
     const sendResult = await sendWhatsAppNotification(
       normalizedWhatsapp,
-      `Kode OTP untuk reset password Apex Garage adalah *${otp}*.\n\nKode ini berlaku selama 5 menit.`,
+      `Kode OTP untuk reset password BengkelKu adalah *${otp}*.\n\nKode ini berlaku selama 5 menit.`,
     );
 
     if (!sendResult?.success) {
@@ -334,10 +333,25 @@ export const resetPassword = async (req, res, next) => {
       });
     }
 
+    if (pendingReset.lockedUntil && Date.now() < pendingReset.lockedUntil) {
+      return res.status(429).json({
+        success: false,
+        message: "Terlalu banyak percobaan gagal. Minta kode OTP baru setelah 15 menit.",
+      });
+    }
+
     if (String(pendingReset.otp) !== String(otp).trim()) {
+      pendingReset.attempts = (pendingReset.attempts || 0) + 1;
+      if (pendingReset.attempts >= MAX_OTP_ATTEMPTS) {
+        pendingReset.attempts = 0;
+        pendingReset.lockedUntil = Date.now() + OTP_LOCKOUT_MS;
+      }
+      passwordResetStore.set(normalizedWhatsapp, pendingReset);
       return res.status(400).json({
         success: false,
-        message: "Kode OTP yang Anda masukkan salah.",
+        message: pendingReset.lockedUntil
+          ? "Terlalu banyak percobaan gagal. Coba lagi dalam 15 menit."
+          : `Kode OTP salah. Sisa percobaan: ${MAX_OTP_ATTEMPTS - pendingReset.attempts}`,
       });
     }
 

@@ -44,14 +44,11 @@ export default function RegisterPage() {
     setIsLoading(true);
 
     try {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/auth/register`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(formData),
-        },
-      );
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
       const data = await res.json();
 
       if (data.success) {
@@ -138,7 +135,7 @@ export default function RegisterPage() {
               <Wrench className="w-6 h-6 text-white" />
             </div>
             <div className="text-2xl font-black tracking-wider">
-              APE<span className="text-zinc-500">X</span> GARAGE
+              Bengkel<span className="text-zinc-500">Ku</span>
             </div>
           </motion.div>
 
@@ -213,7 +210,7 @@ export default function RegisterPage() {
           transition={{ delay: 0.8 }}
           className="hidden md:block text-[10px] text-zinc-500 font-medium"
         >
-          &copy; {new Date().getFullYear()} APEX GARAGE. All rights reserved.
+          &copy; {new Date().getFullYear()} BengkelKu. All rights reserved.
         </motion.div>
       </section>
 

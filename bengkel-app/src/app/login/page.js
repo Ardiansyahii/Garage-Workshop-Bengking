@@ -41,15 +41,12 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/auth/login`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(formData),
-          credentials: "include",
-        },
-      );
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+        credentials: "same-origin",
+      });
 
       const data = await res.json();
 
@@ -57,9 +54,6 @@ export default function LoginPage() {
         // 1. Simpan sesi ke localStorage
         localStorage.setItem("user", JSON.stringify(data.user));
         localStorage.setItem("user_session", JSON.stringify(data.user));
-        localStorage.setItem("auth_token", data.token);
-        document.cookie = `user_role=${data.role}; path=/; max-age=86400`;
-
         Swal.fire({
           icon: "success",
           title: "Akses Diberikan",
@@ -147,7 +141,7 @@ export default function LoginPage() {
               <Wrench className="w-6 h-6 text-white" />
             </div>
             <div className="text-2xl font-black tracking-wider text-zinc-900">
-              APE<span className="text-zinc-500">X</span> GARAGE
+              Bengkel<span className="text-zinc-500">Ku</span>
             </div>
           </motion.div>
 
@@ -220,7 +214,7 @@ export default function LoginPage() {
           transition={{ delay: 0.8 }}
           className="text-[10px] text-zinc-500 font-medium"
         >
-          &copy; {new Date().getFullYear()} APEX GARAGE. System Access.
+          &copy; {new Date().getFullYear()} BengkelKu. System Access.
         </motion.div>
       </section>
 
