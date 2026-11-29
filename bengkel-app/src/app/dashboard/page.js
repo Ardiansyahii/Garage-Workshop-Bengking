@@ -1,10 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import EmptyState from "@/components/EmptyState";
 import CustomerNavbar from "../../components/CustomerNavbar";
 import { fetchWithAuth } from "@/utils/api";
+import { readStoredUser } from "@/utils/session";
 import {
   Wrench,
   Clock,
@@ -17,14 +20,9 @@ import {
 } from "lucide-react";
 
 export default function UserDashboard() {
-  const [user, setUser] = useState(() => {
-    const storedUser =
-      typeof window !== "undefined"
-        ? localStorage.getItem("user") || localStorage.getItem("user_session")
-        : null;
-
-    return storedUser ? JSON.parse(storedUser) : null;
-  });
+  const router = useRouter();
+  const [user, setUser] = useState(readStoredUser);
+  const [fetchError, setFetchError] = useState("");
   const [bookings, setBookings] = useState([]);
   const [activeTab, setActiveTab] = useState("Semua");
   const [isLoading, setIsLoading] = useState(true);
@@ -47,16 +45,21 @@ export default function UserDashboard() {
     fetchWithAuth(`/api/bookings?limit=100`)
       .then((data) => {
         if (data?.success) {
-          setBookings(data.data);
+          setBookings(Array.isArray(data.data) ? data.data : []);
+          setFetchError("");
         }
         setIsLoading(false);
       })
-      .catch(() => setIsLoading(false));
+      .catch((error) => {
+        console.error("Gagal memuat riwayat booking:", error);
+        setFetchError(error.message || "Gagal memuat riwayat booking.");
+        setIsLoading(false);
+      });
   };
 
   useEffect(() => {
     if (!user) {
-      window.location.href = "/login";
+      router.replace("/login");
       return;
     }
 
@@ -68,7 +71,7 @@ export default function UserDashboard() {
     }, 30000);
 
     return () => clearInterval(interval);
-  }, [user]);
+  }, [user, router]);
 
   const handleCancelBooking = async (bookingId) => {
     const result = await Swal.fire({
@@ -274,10 +277,13 @@ export default function UserDashboard() {
       style={{ fontFamily: "Poppins, Inter, ui-sans-serif, system-ui, sans-serif" }}
     >
       <div className="absolute inset-0 z-0 fixed pointer-events-none">
-        <img
+        <Image
           src="/workshop-bg.png"
-          alt="Workshop Background"
-          className="w-full h-full object-cover object-center filter grayscale brightness-[0.7] contrast-[0.95] saturate-0"
+          alt=""
+          aria-hidden="true"
+          fill
+          sizes="100vw"
+          className="object-cover object-center filter grayscale brightness-[0.7] contrast-[0.95] saturate-0"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#F7F7F7]/90 via-[#F7F7F7]/85 to-[#F7F7F7]/95 backdrop-blur-[6px]" />
       </div>
@@ -285,11 +291,27 @@ export default function UserDashboard() {
       <CustomerNavbar user={user} activePage="dashboard" />
 
       <div className="relative z-10 max-w-6xl mx-auto mt-10 px-6 space-y-8">
+        {fetchError && (
+          <div
+            role="alert"
+            className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <span>{fetchError}</span>
+            <button
+              type="button"
+              onClick={fetchBookings}
+              className="self-start rounded-xl bg-[#111111] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#333333] sm:self-auto"
+            >
+              Coba lagi
+            </button>
+          </div>
+        )}
         <div className="bg-white/90 backdrop-blur-md rounded-2xl border border-[#E5E5E5] flex overflow-x-auto p-1.5 gap-1 shadow-[0_8px_30px_-12px_rgba(0,0,0,0.1)] scrollbar-none">
           {tabs.map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
+              aria-pressed={activeTab === tab}
               className={`whitespace-nowrap px-6 py-3 text-xs font-semibold rounded-xl transition-all duration-200 cursor-pointer ${
                 activeTab === tab
                   ? "bg-[#111111] text-white shadow-md shadow-black/20 ring-1 ring-black/10"
@@ -308,7 +330,7 @@ export default function UserDashboard() {
               title={`Tidak Ada Pesanan (${activeTab})`}
               description={`Kamu belum memiliki riwayat reservasi servis kendaraan dengan kategori status tersebut.`}
               actionText="Buat Booking Sekarang"
-              onAction={() => (window.location.href = "/booking")}
+              onAction={() => router.push("/booking")}
             />
           ) : (
             filteredBookings.map((booking) => (

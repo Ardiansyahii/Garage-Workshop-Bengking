@@ -1,3 +1,5 @@
+import { clearStoredUser } from "@/utils/session";
+
 export async function fetchWithAuth(endpoint, options = {}) {
   if (typeof window === "undefined") {
     return fetch(endpoint, options);
@@ -31,8 +33,7 @@ export async function fetchWithAuth(endpoint, options = {}) {
     } catch {
       //-ignore — cookie mungkin sudah expired
     }
-    localStorage.removeItem("user");
-    localStorage.removeItem("user_session");
+    clearStoredUser();
     window.location.replace("/login");
     return null;
   }

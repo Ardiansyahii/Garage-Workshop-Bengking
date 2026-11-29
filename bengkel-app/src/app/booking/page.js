@@ -1,10 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import { motion, AnimatePresence } from "framer-motion";
 import { fetchWithAuth } from "@/utils/api";
+import { readStoredUser } from "@/utils/session";
 import CustomerNavbar from "../../components/CustomerNavbar";
 import {
   Wrench,
@@ -18,18 +21,23 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
-const getStoredUser = () => {
-  if (typeof window === "undefined") return null;
-  try {
-    return JSON.parse(window.localStorage.getItem("user_session") || "null");
-  } catch {
-    return null;
+const getStoredUser = () => readStoredUser();
+
+const activateOnKeyboard = (event, action) => {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    action();
   }
 };
 
 export default function BookingPage() {
+  const router = useRouter();
   const [user] = useState(getStoredUser);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const bengkelRequestRef = useRef(0);
+  const slotRequestRef = useRef(0);
 
   // State Data Master
   const [bengkels, setBengkels] = useState([]);
@@ -52,8 +60,7 @@ export default function BookingPage() {
 
   // 1. Cek Sesi & Ambil Daftar Bengkel
   useEffect(() => {
-    const session = localStorage.getItem("user_session");
-    if (!session || !user) {
+    if (!user) {
       Swal.fire({
         icon: "warning",
         title: "Akses Dibatasi",
@@ -62,7 +69,7 @@ export default function BookingPage() {
         color: "#111111",
         confirmButtonColor: "#111111",
       }).then(() => {
-        window.location.href = "/login";
+        router.replace("/login");
       });
       return;
     }
@@ -81,10 +88,11 @@ export default function BookingPage() {
           text: error.message || "Silakan coba lagi.",
         });
       });
-  }, [user]);
+  }, [user, router]);
 
   // 2. Handler Saat Bengkel Dipilih
   const handleSelectBengkel = async (bengkel) => {
+    const requestId = ++bengkelRequestRef.current;
     setSelectedBengkel(bengkel);
     setAvailableSlots([]);
     setServices([]);
@@ -100,14 +108,16 @@ export default function BookingPage() {
     // Fetch Layanan dari Bengkel ini
     try {
       const data = await fetchWithAuth(
-        `/api/services?bengkel_id=${bengkel.id}`,
+        `/api/services?bengkel_id=${bengkel.id}&limit=100`,
       );
+      if (requestId !== bengkelRequestRef.current) return;
       if (data === null) return;
       if (!data?.success) {
         throw new Error(data?.message || "Gagal memuat layanan bengkel.");
       }
       setServices(data.data || []);
     } catch (error) {
+      if (requestId !== bengkelRequestRef.current) return;
       setServicesLoadError(true);
       Swal.fire({
         icon: "error",
@@ -136,6 +146,7 @@ export default function BookingPage() {
   // 4. Ambil slot yang masih tersedia pada tanggal pilihan.
   const handleDateChange = async (e) => {
     const selectedDate = e.target.value;
+    const requestId = ++slotRequestRef.current;
     setAvailableSlots([]);
     setFormData((previous) => ({
       ...previous,
@@ -148,20 +159,23 @@ export default function BookingPage() {
       const data = await fetchWithAuth(
         `/api/bookings/availability?bengkel_id=${selectedBengkel.id}&date=${selectedDate}`,
       );
+      if (requestId !== slotRequestRef.current) return;
       if (data === null) return;
-      if (data?.success) {
-        setAvailableSlots(data.data || []);
-        if (data.data?.length === 0) {
-          Swal.fire({
-            icon: "info",
-            title: "Tidak Ada Slot Tersedia",
-            text: "Bengkel tutup atau belum memiliki slot booking pada tanggal tersebut.",
-            background: "#FFFFFF",
-            color: "#111111",
-          });
-        }
+      if (!data?.success) {
+        throw new Error(data?.message || "Gagal memuat slot tersedia.");
+      }
+      setAvailableSlots(data.data || []);
+      if (data.data?.length === 0) {
+        Swal.fire({
+          icon: "info",
+          title: "Tidak Ada Slot Tersedia",
+          text: "Bengkel tutup atau belum memiliki slot booking pada tanggal tersebut.",
+          background: "#FFFFFF",
+          color: "#111111",
+        });
       }
     } catch (error) {
+      if (requestId !== slotRequestRef.current) return;
       Swal.fire({
         icon: "error",
         title: "Gagal Memuat Slot",
@@ -175,6 +189,7 @@ export default function BookingPage() {
   // 6. Submit Data ke Backend
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     if (!selectedBengkel || !formData.service_id) {
       Swal.fire({
         icon: "warning",
@@ -197,28 +212,32 @@ export default function BookingPage() {
     };
     
 
+    submittingRef.current = true;
+    setIsSubmitting(true);
     try {
       const data = await fetchWithAuth(`/api/bookings`, {
         method: "POST",
         body: JSON.stringify(payload),
       });
+      if (data === null) return;
 
       if (data?.success) {
+        const code = data.booking_code ? ` Kode booking: ${data.booking_code}.` : "";
         Swal.fire({
           icon: "success",
           title: "Booking Berhasil!",
-          text: `Pesanan Anda sudah masuk antrean bengkel.`,
+          text: `Pesanan Anda sudah masuk antrean bengkel.${code}`,
           background: "#FFFFFF",
           color: "#111111",
           confirmButtonColor: "#111111",
         }).then(() => {
-          window.location.href = "/";
+          router.push("/dashboard");
         });
       } else {
         Swal.fire({
           icon: "error",
           title: "Gagal Booking",
-          text: data.message || "Silakan coba lagi.",
+          text: data?.message || "Silakan coba lagi.",
           background: "#FFFFFF",
           color: "#111111",
         });
@@ -231,6 +250,9 @@ export default function BookingPage() {
         background: "#FFFFFF",
         color: "#111111",
       });
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -256,10 +278,13 @@ export default function BookingPage() {
     <main className="relative min-h-screen text-[#111111] font-sans antialiased selection:bg-[#111111] selection:text-white">
       {/* BACKGROUND GAMBAR */}
       <div className="absolute inset-0 z-0 fixed pointer-events-none">
-        <img
+        <Image
           src="/workshop-bg.png"
-          alt="Workshop Background"
-          className="w-full h-full object-cover object-center filter grayscale brightness-[0.9] contrast-125"
+          alt=""
+          aria-hidden="true"
+          fill
+          sizes="100vw"
+          className="object-cover object-center filter grayscale brightness-[0.9] contrast-125"
         />
         <div className="absolute inset-0 bg-[#F7F7F7]/90 backdrop-blur-md" />
       </div>
@@ -292,8 +317,14 @@ export default function BookingPage() {
                 {bengkels.map((bengkel) => (
                   <div
                     key={bengkel.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Pilih bengkel ${bengkel.name}`}
                     onClick={() => handleSelectBengkel(bengkel)}
-                    className="bg-white hover:bg-[#F1F1F1] border border-[#E5E5E5] p-5 rounded-2xl cursor-pointer transition group"
+                    onKeyDown={(event) =>
+                      activateOnKeyboard(event, () => handleSelectBengkel(bengkel))
+                    }
+                    className="bg-white hover:bg-[#F1F1F1] border border-[#E5E5E5] p-5 rounded-2xl cursor-pointer transition group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
                   >
                     <h3 className="font-bold text-[#111111] group-hover:text-[#333333] transition mb-2">
                       {bengkel.name}
@@ -353,6 +384,10 @@ export default function BookingPage() {
                   {services.map((service) => (
                     <div
                       key={service.id}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={formData.service_id === service.id}
+                      aria-label={`Pilih layanan ${service.service_name}`}
                       onClick={() =>
                         setFormData({
                           ...formData,
@@ -360,7 +395,16 @@ export default function BookingPage() {
                           service_name: service.service_name,
                         })
                       }
-                      className={`p-4 rounded-2xl border cursor-pointer transition flex items-center justify-between ${formData.service_id === service.id ? "bg-[#111111]/5 border-[#111111] shadow-[0_0_15px_rgba(17,17,17,0.15)]" : "bg-white border-[#E5E5E5] hover:border-[#9CA3AF]"}`}
+                      onKeyDown={(event) =>
+                        activateOnKeyboard(event, () =>
+                          setFormData({
+                            ...formData,
+                            service_id: service.id,
+                            service_name: service.service_name,
+                          }),
+                        )
+                      }
+                      className={`p-4 rounded-2xl border cursor-pointer transition flex items-center justify-between focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111] ${formData.service_id === service.id ? "bg-[#111111]/5 border-[#111111] shadow-[0_0_15px_rgba(17,17,17,0.15)]" : "bg-white border-[#E5E5E5] hover:border-[#9CA3AF]"}`}
                     >
                       <div>
                         <div className="font-bold text-sm text-[#111111] flex items-center gap-2">
@@ -507,7 +551,9 @@ export default function BookingPage() {
                     disabled={!formData.booking_date}
                   >
                     <option value="">
-                      {availableSlots.length ? "Pilih slot" : "Tidak ada slot"}
+                      {availableSlots.some((slot) => slot.available > 0)
+                        ? "Pilih slot"
+                        : "Semua slot penuh"}
                     </option>
                     {availableSlots
                       .filter((slot) => slot.available > 0)
@@ -526,7 +572,8 @@ export default function BookingPage() {
               disabled={
                 !selectedBengkel ||
                 !formData.service_id ||
-                !formData.booking_time
+                !formData.booking_time ||
+                isSubmitting
               }
               className="w-full bg-[#111111] hover:bg-[#333333] disabled:bg-[#E5E5E5] disabled:text-[#9CA3AF] text-white font-bold py-4 rounded-xl shadow-lg transition mt-6 text-xs flex justify-center items-center gap-2"
             >

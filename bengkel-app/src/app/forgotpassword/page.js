@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { validatePasswordPolicy } from "@/utils/validation";
 import {
   Wrench,
   Phone,
@@ -77,7 +78,6 @@ export default function ForgotPasswordPage() {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKey);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showPasswordModal, isSubmitting]);
 
   // STEP 1: minta OTP dikirim ke WhatsApp
@@ -150,8 +150,12 @@ export default function ForgotPasswordPage() {
 
   const validatePassword = () => {
     const next = {};
-    if (!password) next.password = "Password baru wajib diisi";
-    else if (password.length < 8) next.password = "Password minimal 8 karakter";
+    if (!password) {
+      next.password = "Password baru wajib diisi";
+    } else {
+      const policyError = validatePasswordPolicy(password);
+      if (policyError) next.password = policyError;
+    }
     if (password !== confirmPassword) next.confirmPassword = "Konfirmasi password tidak sama";
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -368,7 +372,7 @@ export default function ForgotPasswordPage() {
             <div className="mb-4 flex items-center justify-between gap-2">
               <div className="flex w-fit max-w-full items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-100 px-3.5 py-[7px] text-zinc-900">
                 <ShieldCheck size={14} className="shrink-0" />
-                <span className="min-w-0 truncate text-xs font-semibold">OTP terverifikasi</span>
+                <span className="min-w-0 truncate text-xs font-semibold">OTP terisi</span>
               </div>
               <button
                 type="button"

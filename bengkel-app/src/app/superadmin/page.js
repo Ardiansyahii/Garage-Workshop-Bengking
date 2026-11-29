@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import { motion, AnimatePresence } from "framer-motion";
 import { fetchWithAuth } from "@/utils/api";
+import { showErrorDialog } from "@/utils/feedback";
+import { clearStoredUser, readStoredUser } from "@/utils/session";
 import {
   LogOut,
   Store,
@@ -87,30 +89,29 @@ export default function SuperadminDashboard() {
     if (!session) {
       // localStorage kosong — coba fetch profile dari API pakai JWT cookie
       fetchWithAuth("/api/profile")
-        .then((data) => {
-          if (data?.success && data.data) {
-            const profile = data.data;
-            if (profile.role === "superadmin") {
-              localStorage.setItem("user", JSON.stringify(profile));
-              setUser(profile);
-              fetchBengkels();
-              fetchCustomers();
-              fetchVehicles();
-              fetchAdminBengkels();
-              fetchBookings();
-              fetchMitraRequests();
-            } else {
-              router.push("/login");
-            }
+        .then((response) => {
+          if (response === null) return;
+          const admin = response?.data?.admin;
+          if (response?.success && admin?.role === "superadmin") {
+            localStorage.setItem("user", JSON.stringify(admin));
+            setUser(admin);
+            fetchBengkels();
+            fetchCustomers();
+            fetchVehicles();
+            fetchAdminBengkels();
+            fetchBookings();
+            fetchMitraRequests();
+          } else {
+            router.push("/login");
           }
         })
-        .catch(() => {
-          // fetchWithAuth handle redirect ke /login jika 401
+        .catch((error) => {
+          showErrorDialog(error.message || "Gagal memuat profil superadmin.");
         });
       return;
     }
-    const parsedUser = JSON.parse(session);
-    if (parsedUser.role !== "superadmin") {
+    const parsedUser = readStoredUser();
+    if (!parsedUser || parsedUser.role !== "superadmin") {
       router.push("/login");
       return;
     }
@@ -133,7 +134,7 @@ export default function SuperadminDashboard() {
         credentials: "same-origin",
       });
       if (!response.ok) throw new Error("Server gagal mengakhiri sesi.");
-      localStorage.removeItem("user");
+      clearStoredUser();
       window.location.replace("/login");
     } catch (error) {
       Swal.fire({
@@ -156,11 +157,16 @@ export default function SuperadminDashboard() {
 
   const handleAddBengkel = async (e) => {
     e.preventDefault();
-    const data = await fetchWithAuth(`/api/bengkels`, {
-      method: "POST",
-      body: JSON.stringify(newBengkel),
-    });
-    if (data.success) {
+    try {
+      const data = await fetchWithAuth(`/api/bengkels`, {
+        method: "POST",
+        body: JSON.stringify(newBengkel),
+      });
+      if (data === null) return;
+      if (!data?.success) {
+        showErrorDialog(data?.message || "Gagal menambah bengkel.");
+        return;
+      }
       Swal.fire({
         icon: "success",
         title: "Berhasil",
@@ -171,6 +177,8 @@ export default function SuperadminDashboard() {
       });
       setNewBengkel({ name: "", address: "", phone: "" });
       fetchBengkels();
+    } catch (error) {
+      showErrorDialog(error.message);
     }
   };
 
@@ -184,10 +192,16 @@ export default function SuperadminDashboard() {
       color: "#f4f4f5",
     });
     if (confirm.isConfirmed) {
-      const data = await fetchWithAuth(`/api/bengkels/${id}`, {
-        method: "DELETE",
-      });
-      if (data?.success) fetchBengkels();
+      try {
+        const data = await fetchWithAuth(`/api/bengkels/${id}`, {
+          method: "DELETE",
+        });
+        if (data === null) return;
+        if (data?.success) fetchBengkels();
+        else showErrorDialog(data?.message || "Gagal menghapus bengkel.");
+      } catch (error) {
+        showErrorDialog(error.message);
+      }
     }
   };
 
@@ -195,7 +209,7 @@ export default function SuperadminDashboard() {
     try {
       const data = await fetchWithAuth(`/api/schedules/${bengkelId}`);
       let htmlContent = '<div style="text-align: left; margin-top: 10px;">';
-      if (!data.success || data.data.length === 0) {
+      if (!data?.success || !data.data?.length) {
         htmlContent +=
           '<p style="text-align: center; color: #71717a; font-size: 14px;">Admin bengkel ini belum mengatur jadwal operasional.</p>';
       } else {
@@ -204,7 +218,7 @@ export default function SuperadminDashboard() {
         data.data.forEach((item) => {
           const statusText = item.is_closed
             ? '<span style="color: #ef4444; font-weight: bold; padding: 2px 6px; background: rgba(239, 68, 68, 0.1); border-radius: 4px;">LIBUR</span>'
-            : `<span style="color: #a1a1aa; font-family: monospace;">${item.open_time.substring(0, 5)} - ${item.close_time.substring(0, 5)}</span>`;
+            : `<span style="color: #a1a1aa; font-family: monospace;">${escapeHtml(String(item.open_time ?? "").slice(0, 5))} - ${escapeHtml(String(item.close_time ?? "").slice(0, 5))}</span>`;
           htmlContent += `<tr style="border-bottom: 1px solid #27272a;"><td style="padding: 10px 0; font-weight: bold; color: #fff;">${escapeHtml(item.day_name)}</td><td style="padding: 10px 0; text-align: right;">${statusText}</td></tr>`;
         });
         htmlContent += "</table>";
@@ -237,11 +251,16 @@ export default function SuperadminDashboard() {
 
   const handleAddCustomer = async (e) => {
     e.preventDefault();
-    const data = await fetchWithAuth(`/api/users`, {
-      method: "POST",
-      body: JSON.stringify(newCustomer),
-    });
-    if (data.success) {
+    try {
+      const data = await fetchWithAuth(`/api/users`, {
+        method: "POST",
+        body: JSON.stringify(newCustomer),
+      });
+      if (data === null) return;
+      if (!data?.success) {
+        showErrorDialog(data?.message || "Gagal menambah pelanggan.");
+        return;
+      }
       Swal.fire({
         icon: "success",
         title: "Berhasil",
@@ -252,6 +271,8 @@ export default function SuperadminDashboard() {
       });
       setNewCustomer({ name: "", whatsapp: "", password: "" });
       fetchCustomers();
+    } catch (error) {
+      showErrorDialog(error.message);
     }
   };
 
@@ -265,10 +286,16 @@ export default function SuperadminDashboard() {
       color: "#f4f4f5",
     });
     if (confirm.isConfirmed) {
-      const data = await fetchWithAuth(`/api/users/${id}`, {
-        method: "DELETE",
-      });
-      if (data?.success) fetchCustomers();
+      try {
+        const data = await fetchWithAuth(`/api/users/${id}`, {
+          method: "DELETE",
+        });
+        if (data === null) return;
+        if (data?.success) fetchCustomers();
+        else showErrorDialog(data?.message || "Gagal menghapus pelanggan.");
+      } catch (error) {
+        showErrorDialog(error.message);
+      }
     }
   };
 
@@ -287,10 +314,16 @@ export default function SuperadminDashboard() {
       color: "#f4f4f5",
     });
     if (confirm.isConfirmed) {
-      const data = await fetchWithAuth(`/api/vehicles/${id}`, {
-        method: "DELETE",
-      });
-      if (data?.success) fetchVehicles();
+      try {
+        const data = await fetchWithAuth(`/api/vehicles/${id}`, {
+          method: "DELETE",
+        });
+        if (data === null) return;
+        if (data?.success) fetchVehicles();
+        else showErrorDialog(data?.message || "Gagal menghapus kendaraan.");
+      } catch (error) {
+        showErrorDialog(error.message);
+      }
     }
   };
 
@@ -305,11 +338,16 @@ export default function SuperadminDashboard() {
       ? `/api/admin-bengkel/${formAdmin.id}`
       : `/api/admin-bengkel`;
     const method = isEditingAdmin ? "PUT" : "POST";
-    const data = await fetchWithAuth(url, {
-      method,
-      body: JSON.stringify(formAdmin),
-    });
-    if (data.success) {
+    try {
+      const data = await fetchWithAuth(url, {
+        method,
+        body: JSON.stringify(formAdmin),
+      });
+      if (data === null) return;
+      if (!data?.success) {
+        showErrorDialog(data?.message || "Gagal menyimpan data admin.");
+        return;
+      }
       Swal.fire({
         icon: "success",
         title: "Berhasil",
@@ -320,15 +358,8 @@ export default function SuperadminDashboard() {
       });
       handleCancelEditAdmin();
       fetchAdminBengkels();
-    } else {
-      Swal.fire({
-        icon: "error",
-        title: "Gagal",
-        text: data.message,
-        background: "#09090b",
-        color: "#f4f4f5",
-        confirmButtonColor: "#dc2626",
-      });
+    } catch (error) {
+      showErrorDialog(error.message);
     }
   };
 
@@ -399,37 +430,23 @@ export default function SuperadminDashboard() {
       reason = result.value.trim();
     }
 
-    const data = await fetchWithAuth(`/api/superadmin-bookings/${id}`, {
-      method: "PUT",
-      body: JSON.stringify({ status: newStatus, reason }),
-    });
-    if (data?.success) {
-      fetchBookings();
-    } else {
-      Swal.fire({
-        icon: "error",
-        title: "Gagal mengubah status",
-        text: data?.message || "Terjadi kesalahan.",
-        background: "#09090b",
-        color: "#f4f4f5",
-      });
-    }
-  };
-
-  const handleDeleteBooking = async (id) => {
-    const confirm = await Swal.fire({
-      title: "Hapus Pesanan?",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#dc2626",
-      background: "#09090b",
-      color: "#f4f4f5",
-    });
-    if (confirm.isConfirmed) {
+    try {
       const data = await fetchWithAuth(`/api/superadmin-bookings/${id}`, {
-        method: "DELETE",
+        method: "PUT",
+        body: JSON.stringify({ status: newStatus, reason }),
       });
-      if (data?.success) fetchBookings();
+      if (data?.success) {
+        fetchBookings();
+      } else {
+        showErrorDialog(
+          data?.message || "Terjadi kesalahan.",
+          { title: "Gagal mengubah status" },
+        );
+        fetchBookings();
+      }
+    } catch (error) {
+      showErrorDialog(error.message, { title: "Gagal mengubah status" });
+      fetchBookings();
     }
   };
 
@@ -460,10 +477,15 @@ export default function SuperadminDashboard() {
         color: "#f4f4f5",
         didOpen: () => Swal.showLoading(),
       });
-      const data = await fetchWithAuth(`/api/register-mitra/approve/${id}`, {
-        method: "POST",
-      });
-      if (data.success) {
+      try {
+        const data = await fetchWithAuth(`/api/register-mitra/approve/${id}`, {
+          method: "POST",
+        });
+        if (data === null) return;
+        if (!data?.success) {
+          showErrorDialog(data?.message || "Gagal menyetujui pengajuan mitra.");
+          return;
+        }
         Swal.fire({
           icon: "success",
           title: "Berhasil!",
@@ -475,15 +497,8 @@ export default function SuperadminDashboard() {
         fetchMitraRequests();
         fetchBengkels();
         fetchAdminBengkels();
-      } else {
-        Swal.fire({
-          icon: "error",
-          title: "Gagal",
-          text: data.message,
-          background: "#09090b",
-          color: "#f4f4f5",
-          confirmButtonColor: "#dc2626",
-        });
+      } catch (error) {
+        showErrorDialog(error.message);
       }
     }
   };
@@ -500,10 +515,16 @@ export default function SuperadminDashboard() {
       color: "#f4f4f5",
     });
     if (confirm.isConfirmed) {
-      const data = await fetchWithAuth(`/api/register-mitra/reject/${id}`, {
-        method: "POST",
-      });
-      if (data.success) fetchMitraRequests();
+      try {
+        const data = await fetchWithAuth(`/api/register-mitra/reject/${id}`, {
+          method: "POST",
+        });
+        if (data === null) return;
+        if (data?.success) fetchMitraRequests();
+        else showErrorDialog(data?.message || "Gagal menolak pengajuan mitra.");
+      } catch (error) {
+        showErrorDialog(error.message);
+      }
     }
   };
 
@@ -978,7 +999,7 @@ export default function SuperadminDashboard() {
                         placeholder="No. WhatsApp (ID Login)"
                       />
                       <input
-                        type={isEditingAdmin ? "text" : "password"}
+                        type="password"
                         required={!isEditingAdmin}
                         value={formAdmin.password}
                         onChange={(e) =>
@@ -1320,16 +1341,13 @@ export default function SuperadminDashboard() {
                           <th className="p-4 font-bold">Data Pelanggan</th>
                           <th className="p-4 font-bold">Tujuan Bengkel</th>
                           <th className="p-4 font-bold">Status Global</th>
-                          <th className="p-4 text-center font-bold">
-                            Tindakan Khusus
-                          </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-zinc-900/50">
                         {filteredBookings.length === 0 ? (
                           <tr>
                             <td
-                              colSpan="5"
+                              colSpan="4"
                               className="p-10 text-center text-zinc-500 font-medium"
                             >
                               {searchQuery
@@ -1351,14 +1369,7 @@ export default function SuperadminDashboard() {
                                     month: "short",
                                     year: "numeric",
                                   },
-                                )}{" "}
-                                <br />
-                                <span className="text-[10px]">
-                                  {new Date(bk.booking_date).toLocaleTimeString(
-                                    "id-ID",
-                                    { hour: "2-digit", minute: "2-digit" },
-                                  )}
-                                </span>
+                                )}
                               </td>
                               <td className="p-4">
                                 <span className="font-bold text-white text-sm">
@@ -1388,14 +1399,6 @@ export default function SuperadminDashboard() {
                                   <option value="Selesai">Selesai</option>
                                   <option value="Batal">Batal</option>
                                 </select>
-                              </td>
-                              <td className="p-4 text-center">
-                                <button
-                                  onClick={() => handleDeleteBooking(bk.id)}
-                                  className="text-zinc-500 hover:text-white bg-zinc-900 hover:bg-red-600 p-2.5 rounded-lg transition shadow-sm mx-auto"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
                               </td>
                             </tr>
                           ))
