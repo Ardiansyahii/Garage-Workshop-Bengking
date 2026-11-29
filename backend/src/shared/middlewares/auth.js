@@ -27,8 +27,9 @@ const verifyToken = (req, res, next) => {
 
   jwt.verify(token, SECRET_KEY, (err, decoded) => {
     if (err) {
+      // Token invalid/expired adalah kegagalan autentikasi, bukan kegagalan otorisasi.
       return res
-        .status(403)
+        .status(401)
         .json({
           success: false,
           message: "Token tidak valid atau sudah kadaluarsa!",

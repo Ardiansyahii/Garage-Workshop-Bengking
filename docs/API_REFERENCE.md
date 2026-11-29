@@ -87,5 +87,5 @@ Response daftar booking menyertakan `service_price_snapshot` melalui field `pric
 - Untuk browser, kirim cookie same-origin; jangan tambahkan JWT ke localStorage.
 - Untuk mobile, kirim `Authorization: Bearer <token>` melalui helper `bengkel-mobile/lib/api.js`.
 - API umumnya mengembalikan `{ success, message, data }`; bentuk khusus seperti `user`, `pagination`, atau `booking_code` mengikuti endpoint.
-- HTTP 401 berarti autentikasi hilang/tidak valid; 403 berarti akses tidak diizinkan. Jangan mengubah 403 menjadi logout global.
+- HTTP 401 berarti autentikasi hilang, tidak valid, atau expired; client sebaiknya membersihkan sesi dan mengarahkan ke login. HTTP 403 berarti token valid tetapi role/scope tidak diizinkan; jangan dijadikan logout global.
 - Controller + route adalah sumber kebenaran untuk field wajib, validasi dan error code. Bila mengubah kontrak, update kedua client dan dokumen ini.
