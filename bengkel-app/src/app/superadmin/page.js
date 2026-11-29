@@ -218,7 +218,7 @@ export default function SuperadminDashboard() {
         data.data.forEach((item) => {
           const statusText = item.is_closed
             ? '<span style="color: #ef4444; font-weight: bold; padding: 2px 6px; background: rgba(239, 68, 68, 0.1); border-radius: 4px;">LIBUR</span>'
-            : `<span style="color: #a1a1aa; font-family: monospace;">${item.open_time.substring(0, 5)} - ${item.close_time.substring(0, 5)}</span>`;
+            : `<span style="color: #a1a1aa; font-family: monospace;">${escapeHtml(String(item.open_time ?? "").slice(0, 5))} - ${escapeHtml(String(item.close_time ?? "").slice(0, 5))}</span>`;
           htmlContent += `<tr style="border-bottom: 1px solid #27272a;"><td style="padding: 10px 0; font-weight: bold; color: #fff;">${escapeHtml(item.day_name)}</td><td style="padding: 10px 0; text-align: right;">${statusText}</td></tr>`;
         });
         htmlContent += "</table>";
@@ -447,23 +447,6 @@ export default function SuperadminDashboard() {
     } catch (error) {
       showErrorDialog(error.message, { title: "Gagal mengubah status" });
       fetchBookings();
-    }
-  };
-
-  const handleDeleteBooking = async (id) => {
-    const confirm = await Swal.fire({
-      title: "Hapus Pesanan?",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#dc2626",
-      background: "#09090b",
-      color: "#f4f4f5",
-    });
-    if (confirm.isConfirmed) {
-      const data = await fetchWithAuth(`/api/superadmin-bookings/${id}`, {
-        method: "DELETE",
-      });
-      if (data?.success) fetchBookings();
     }
   };
 
@@ -1016,7 +999,7 @@ export default function SuperadminDashboard() {
                         placeholder="No. WhatsApp (ID Login)"
                       />
                       <input
-                        type={isEditingAdmin ? "text" : "password"}
+                        type="password"
                         required={!isEditingAdmin}
                         value={formAdmin.password}
                         onChange={(e) =>
@@ -1358,16 +1341,13 @@ export default function SuperadminDashboard() {
                           <th className="p-4 font-bold">Data Pelanggan</th>
                           <th className="p-4 font-bold">Tujuan Bengkel</th>
                           <th className="p-4 font-bold">Status Global</th>
-                          <th className="p-4 text-center font-bold">
-                            Tindakan Khusus
-                          </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-zinc-900/50">
                         {filteredBookings.length === 0 ? (
                           <tr>
                             <td
-                              colSpan="5"
+                              colSpan="4"
                               className="p-10 text-center text-zinc-500 font-medium"
                             >
                               {searchQuery
@@ -1389,14 +1369,7 @@ export default function SuperadminDashboard() {
                                     month: "short",
                                     year: "numeric",
                                   },
-                                )}{" "}
-                                <br />
-                                <span className="text-[10px]">
-                                  {new Date(bk.booking_date).toLocaleTimeString(
-                                    "id-ID",
-                                    { hour: "2-digit", minute: "2-digit" },
-                                  )}
-                                </span>
+                                )}
                               </td>
                               <td className="p-4">
                                 <span className="font-bold text-white text-sm">
@@ -1426,14 +1399,6 @@ export default function SuperadminDashboard() {
                                   <option value="Selesai">Selesai</option>
                                   <option value="Batal">Batal</option>
                                 </select>
-                              </td>
-                              <td className="p-4 text-center">
-                                <button
-                                  onClick={() => handleDeleteBooking(bk.id)}
-                                  className="text-zinc-500 hover:text-white bg-zinc-900 hover:bg-red-600 p-2.5 rounded-lg transition shadow-sm mx-auto"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
                               </td>
                             </tr>
                           ))
