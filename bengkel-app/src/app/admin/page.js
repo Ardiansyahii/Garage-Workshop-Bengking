@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import { motion, AnimatePresence } from "framer-motion";
 import { fetchWithAuth } from "@/utils/api";
+import { clearStoredUser } from "@/utils/session";
 import { tooltipColors } from "@/lib/theme";
 import {
   Wrench,
@@ -241,7 +242,7 @@ export default function AdminBengkelDashboard() {
         credentials: "same-origin",
       });
       if (!response.ok) throw new Error("Server gagal mengakhiri sesi.");
-      localStorage.removeItem("user");
+      clearStoredUser();
       window.location.replace("/login");
     } catch (error) {
       Swal.fire({

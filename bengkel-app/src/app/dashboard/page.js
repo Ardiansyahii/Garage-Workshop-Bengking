@@ -5,6 +5,7 @@ import Swal from "sweetalert2";
 import EmptyState from "@/components/EmptyState";
 import CustomerNavbar from "../../components/CustomerNavbar";
 import { fetchWithAuth } from "@/utils/api";
+import { readStoredUser } from "@/utils/session";
 import {
   Wrench,
   Clock,
@@ -17,14 +18,7 @@ import {
 } from "lucide-react";
 
 export default function UserDashboard() {
-  const [user, setUser] = useState(() => {
-    const storedUser =
-      typeof window !== "undefined"
-        ? localStorage.getItem("user") || localStorage.getItem("user_session")
-        : null;
-
-    return storedUser ? JSON.parse(storedUser) : null;
-  });
+  const [user, setUser] = useState(readStoredUser);
   const [bookings, setBookings] = useState([]);
   const [activeTab, setActiveTab] = useState("Semua");
   const [isLoading, setIsLoading] = useState(true);

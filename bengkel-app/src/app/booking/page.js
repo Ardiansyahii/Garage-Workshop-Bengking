@@ -5,6 +5,7 @@ import Link from "next/link";
 import Swal from "sweetalert2";
 import { motion, AnimatePresence } from "framer-motion";
 import { fetchWithAuth } from "@/utils/api";
+import { readStoredUser } from "@/utils/session";
 import CustomerNavbar from "../../components/CustomerNavbar";
 import {
   Wrench,
@@ -18,14 +19,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
-const getStoredUser = () => {
-  if (typeof window === "undefined") return null;
-  try {
-    return JSON.parse(window.localStorage.getItem("user_session") || "null");
-  } catch {
-    return null;
-  }
-};
+const getStoredUser = () => readStoredUser();
 
 const activateOnKeyboard = (event, action) => {
   if (event.key === "Enter" || event.key === " ") {
@@ -59,8 +53,7 @@ export default function BookingPage() {
 
   // 1. Cek Sesi & Ambil Daftar Bengkel
   useEffect(() => {
-    const session = localStorage.getItem("user_session");
-    if (!session || !user) {
+    if (!user) {
       Swal.fire({
         icon: "warning",
         title: "Akses Dibatasi",

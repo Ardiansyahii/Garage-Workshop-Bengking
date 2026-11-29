@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Swal from "sweetalert2";
 import { motion, AnimatePresence } from "framer-motion";
+import { readStoredUser } from "@/utils/session";
 import {
   Wrench,
   ArrowRight,
@@ -136,12 +137,11 @@ export default function LandingPage() {
 
   const handleCtaClick = (e) => {
     e.preventDefault();
-    const session = localStorage.getItem("user_session");
+    const session = readStoredUser();
     if (session) {
-      const parsed = JSON.parse(session);
-      if (parsed.role === "superadmin") window.location.href = "/superadmin";
-      else if (parsed.role === "admin_bengkel") window.location.href = "/admin";
-      else window.location.href = "/dashboard";
+      if (session.role === "superadmin") window.location.href = "/superadmin";
+      else if (session.role === "admin_bengkel") window.location.href = "/admin";
+      else window.location.href = "/booking";
     } else {
       Swal.fire({
         icon: "warning",

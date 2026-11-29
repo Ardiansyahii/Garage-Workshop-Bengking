@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import CustomerNavbar from '../../components/CustomerNavbar';
 import { validatePasswordPolicy } from '@/utils/validation';
+import { clearStoredUser, readStoredUser, storeUser } from '@/utils/session';
 import { LogOut, User, Phone, Lock, Edit3, X, Eye, EyeOff, Check, ShieldCheck } from 'lucide-react';
 
 const API_BASE_URL = '/api';
@@ -159,8 +160,8 @@ export default function ProfilePage() {
   useEffect(() => {
     (async () => {
       try {
-        const stored = localStorage.getItem('user');
-        if (stored) setUser(JSON.parse(stored));
+        const stored = readStoredUser();
+        if (stored) setUser(stored);
 
         const res = await fetch(`${API_BASE_URL}/users/profile`, {
           credentials: 'same-origin',
@@ -168,7 +169,7 @@ export default function ProfilePage() {
         const data = await res.json();
         if (res.ok && data?.success && data?.user) {
           setUser(data.user);
-          localStorage.setItem('user', JSON.stringify(data.user));
+          storeUser(data.user);
         }
       } catch (err) {
         console.warn('Gagal memuat profile dari API, menggunakan data lokal:', err);
@@ -268,7 +269,7 @@ export default function ProfilePage() {
       if (!res.ok || !data?.success) throw new Error(data?.message || 'Kode OTP tidak valid');
 
       setUser(data.user);
-      localStorage.setItem('user', JSON.stringify(data.user));
+      storeUser(data.user);
       closeOtp();
       showToast('Profile berhasil diperbarui');
     } catch (err) {
@@ -288,9 +289,8 @@ export default function ProfilePage() {
         credentials: 'same-origin',
       });
       if (!response.ok) throw new Error('Server gagal mengakhiri sesi.');
-      ['token', 'auth_token', 'user', 'user_session'].forEach((key) =>
-        localStorage.removeItem(key),
-      );
+      clearStoredUser();
+      ['token', 'auth_token'].forEach((key) => localStorage.removeItem(key));
       router.replace('/');
     } catch (error) {
       showToast(error.message || 'Gagal keluar. Silakan coba lagi.', 'error');

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Swal from "sweetalert2";
 import { motion } from "framer-motion";
+import { storeUser } from "@/utils/session";
 import {
   Wrench,
   Phone,
@@ -51,9 +52,8 @@ export default function LoginPage() {
       const data = await res.json();
 
       if (data.success) {
-        // 1. Simpan sesi ke localStorage
-        localStorage.setItem("user", JSON.stringify(data.user));
-        localStorage.setItem("user_session", JSON.stringify(data.user));
+        // 1. Simpan sesi ke localStorage (satu kunci, JWT tetap di cookie HttpOnly)
+        storeUser(data.user);
         Swal.fire({
           icon: "success",
           title: "Akses Diberikan",

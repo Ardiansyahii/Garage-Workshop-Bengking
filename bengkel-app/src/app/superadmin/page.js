@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import { motion, AnimatePresence } from "framer-motion";
 import { fetchWithAuth } from "@/utils/api";
+import { clearStoredUser, readStoredUser } from "@/utils/session";
 import {
   LogOut,
   Store,
@@ -108,8 +109,8 @@ export default function SuperadminDashboard() {
         });
       return;
     }
-    const parsedUser = JSON.parse(session);
-    if (parsedUser.role !== "superadmin") {
+    const parsedUser = readStoredUser();
+    if (!parsedUser || parsedUser.role !== "superadmin") {
       router.push("/login");
       return;
     }
@@ -132,7 +133,7 @@ export default function SuperadminDashboard() {
         credentials: "same-origin",
       });
       if (!response.ok) throw new Error("Server gagal mengakhiri sesi.");
-      localStorage.removeItem("user");
+      clearStoredUser();
       window.location.replace("/login");
     } catch (error) {
       Swal.fire({
