@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import CustomerNavbar from '../../components/CustomerNavbar';
 import { fetchWithAuth } from '@/utils/api';
@@ -311,7 +312,7 @@ export default function ProfilePage() {
       <CustomerNavbar user={user} activePage="profile" />
 
       <div className="pointer-events-none fixed inset-0 z-0">
-        <img src="/workshop-bg.png" alt="" aria-hidden="true" className="h-full w-full object-cover object-center grayscale brightness-[0.7] contrast-[0.95] saturate-0" />
+        <Image src="/workshop-bg.png" alt="" aria-hidden="true" fill sizes="100vw" className="object-cover object-center grayscale brightness-[0.7] contrast-[0.95] saturate-0" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#F7F7F7]/90 via-[#F7F7F7]/85 to-[#F7F7F7]/95 backdrop-blur-[6px]" />
       </div>
 

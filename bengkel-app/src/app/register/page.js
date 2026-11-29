@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
@@ -108,10 +109,13 @@ export default function RegisterPage() {
           BACKGROUND GLOBAL
       ========================================== */}
       <div className="absolute inset-0 z-0 fixed pointer-events-none">
-        <img
+        <Image
           src="/banner-bg.png"
-          alt="Workshop Background"
-          className="w-full h-full object-cover object-center filter brightness-[0.8] contrast-125"
+          alt=""
+          aria-hidden="true"
+          fill
+          sizes="100vw"
+          className="object-cover object-center filter brightness-[0.8] contrast-125"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-zinc-50/90 to-zinc-50/80 backdrop-blur-[2px]" />
       </div>

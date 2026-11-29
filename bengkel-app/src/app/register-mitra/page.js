@@ -263,10 +263,13 @@ export default function RegisterMitra() {
         <div className="relative bg-zinc-900 border border-zinc-800 rounded-3xl overflow-hidden min-h-[520px] flex items-center shadow-2xl">
           {/* Parallax Image & Gradient Overlays */}
           <div className="absolute inset-0 z-0 overflow-hidden">
+            {/* GSAP memparalaks elemen <img> langsung; next/image tidak dipakai di sini. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               ref={heroImageRef}
               src="/banner-bg.png"
-              alt="Latar bengkel"
+              alt=""
+              aria-hidden="true"
               className="w-full h-[125%] object-cover filter grayscale brightness-[0.35] contrast-125"
             />
             <div className="absolute inset-0 bg-gradient-to-r from-[#171717] via-[#171717]/80 to-transparent" />

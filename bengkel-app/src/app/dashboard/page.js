@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import EmptyState from "@/components/EmptyState";
@@ -276,10 +277,13 @@ export default function UserDashboard() {
       style={{ fontFamily: "Poppins, Inter, ui-sans-serif, system-ui, sans-serif" }}
     >
       <div className="absolute inset-0 z-0 fixed pointer-events-none">
-        <img
+        <Image
           src="/workshop-bg.png"
-          alt="Workshop Background"
-          className="w-full h-full object-cover object-center filter grayscale brightness-[0.7] contrast-[0.95] saturate-0"
+          alt=""
+          aria-hidden="true"
+          fill
+          sizes="100vw"
+          className="object-cover object-center filter grayscale brightness-[0.7] contrast-[0.95] saturate-0"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#F7F7F7]/90 via-[#F7F7F7]/85 to-[#F7F7F7]/95 backdrop-blur-[6px]" />
       </div>

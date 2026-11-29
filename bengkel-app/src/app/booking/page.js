@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
@@ -277,10 +278,13 @@ export default function BookingPage() {
     <main className="relative min-h-screen text-[#111111] font-sans antialiased selection:bg-[#111111] selection:text-white">
       {/* BACKGROUND GAMBAR */}
       <div className="absolute inset-0 z-0 fixed pointer-events-none">
-        <img
+        <Image
           src="/workshop-bg.png"
-          alt="Workshop Background"
-          className="w-full h-full object-cover object-center filter grayscale brightness-[0.9] contrast-125"
+          alt=""
+          aria-hidden="true"
+          fill
+          sizes="100vw"
+          className="object-cover object-center filter grayscale brightness-[0.9] contrast-125"
         />
         <div className="absolute inset-0 bg-[#F7F7F7]/90 backdrop-blur-md" />
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import Swal from "sweetalert2";
 import { motion } from "framer-motion";
@@ -64,14 +65,15 @@ export default function LoginPage() {
           showConfirmButton: false,
         }).then(() => {
           // 2. Arahkan ke rute yang TEPAT berdasarkan Role masing-masing
+          // Full reload disengaja agar cookie HttpOnly dan cache RSC selalu segar.
           if (data.role === "superadmin") {
-            window.location.href = "/superadmin";
+            window.location.replace("/superadmin");
           } else if (data.role === "admin_bengkel") {
-            window.location.href = "/admin";
+            window.location.replace("/admin");
           } else if (data.role === "pelanggan") {
-            window.location.href = "/dashboard";
+            window.location.replace("/dashboard");
           } else {
-            window.location.href = "/";
+            window.location.replace("/");
           }
         });
       } else {
@@ -103,10 +105,13 @@ export default function LoginPage() {
     <main className="relative min-h-screen flex flex-col md:flex-row text-zinc-900 bg-[#FAFAFA] font-sans antialiased overflow-hidden selection:bg-zinc-900 selection:text-white">
       {/* BACKGROUND GLOBAL (gambar tetap, ditutup overlay putih agar bersih) */}
       <div className="absolute inset-0 z-0 fixed pointer-events-none">
-        <img
+        <Image
           src="/banner-bg.png"
-          alt="Background"
-          className="w-full h-full object-cover filter grayscale brightness-110 contrast-100"
+          alt=""
+          aria-hidden="true"
+          fill
+          sizes="100vw"
+          className="object-cover filter grayscale brightness-110 contrast-100"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/92 to-[#FAFAFA]/90 backdrop-blur-[2px]" />
       </div>

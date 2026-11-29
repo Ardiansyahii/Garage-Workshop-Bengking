@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, Suspense } from "react";
+import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Swal from "sweetalert2";
@@ -76,10 +77,13 @@ function VerifyContent() {
   return (
     <main className="relative min-h-screen flex flex-col md:flex-row text-white font-sans antialiased">
       <div className="absolute inset-0 z-0 fixed pointer-events-none">
-        <img
+        <Image
           src="/banner-bg.png"
-          alt="Background"
-          className="w-full h-full object-cover filter brightness-[0.8]"
+          alt=""
+          aria-hidden="true"
+          fill
+          sizes="100vw"
+          className="object-cover filter brightness-[0.8]"
         />
         <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
       </div>
