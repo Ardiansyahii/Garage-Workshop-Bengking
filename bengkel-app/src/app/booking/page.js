@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import { motion, AnimatePresence } from "framer-motion";
 import { fetchWithAuth } from "@/utils/api";
@@ -29,8 +30,13 @@ const activateOnKeyboard = (event, action) => {
 };
 
 export default function BookingPage() {
+  const router = useRouter();
   const [user] = useState(getStoredUser);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const bengkelRequestRef = useRef(0);
+  const slotRequestRef = useRef(0);
 
   // State Data Master
   const [bengkels, setBengkels] = useState([]);
@@ -62,7 +68,7 @@ export default function BookingPage() {
         color: "#111111",
         confirmButtonColor: "#111111",
       }).then(() => {
-        window.location.href = "/login";
+        router.replace("/login");
       });
       return;
     }
@@ -81,10 +87,11 @@ export default function BookingPage() {
           text: error.message || "Silakan coba lagi.",
         });
       });
-  }, [user]);
+  }, [user, router]);
 
   // 2. Handler Saat Bengkel Dipilih
   const handleSelectBengkel = async (bengkel) => {
+    const requestId = ++bengkelRequestRef.current;
     setSelectedBengkel(bengkel);
     setAvailableSlots([]);
     setServices([]);
@@ -100,14 +107,16 @@ export default function BookingPage() {
     // Fetch Layanan dari Bengkel ini
     try {
       const data = await fetchWithAuth(
-        `/api/services?bengkel_id=${bengkel.id}`,
+        `/api/services?bengkel_id=${bengkel.id}&limit=100`,
       );
+      if (requestId !== bengkelRequestRef.current) return;
       if (data === null) return;
       if (!data?.success) {
         throw new Error(data?.message || "Gagal memuat layanan bengkel.");
       }
       setServices(data.data || []);
     } catch (error) {
+      if (requestId !== bengkelRequestRef.current) return;
       setServicesLoadError(true);
       Swal.fire({
         icon: "error",
@@ -136,6 +145,7 @@ export default function BookingPage() {
   // 4. Ambil slot yang masih tersedia pada tanggal pilihan.
   const handleDateChange = async (e) => {
     const selectedDate = e.target.value;
+    const requestId = ++slotRequestRef.current;
     setAvailableSlots([]);
     setFormData((previous) => ({
       ...previous,
@@ -148,20 +158,23 @@ export default function BookingPage() {
       const data = await fetchWithAuth(
         `/api/bookings/availability?bengkel_id=${selectedBengkel.id}&date=${selectedDate}`,
       );
+      if (requestId !== slotRequestRef.current) return;
       if (data === null) return;
-      if (data?.success) {
-        setAvailableSlots(data.data || []);
-        if (data.data?.length === 0) {
-          Swal.fire({
-            icon: "info",
-            title: "Tidak Ada Slot Tersedia",
-            text: "Bengkel tutup atau belum memiliki slot booking pada tanggal tersebut.",
-            background: "#FFFFFF",
-            color: "#111111",
-          });
-        }
+      if (!data?.success) {
+        throw new Error(data?.message || "Gagal memuat slot tersedia.");
+      }
+      setAvailableSlots(data.data || []);
+      if (data.data?.length === 0) {
+        Swal.fire({
+          icon: "info",
+          title: "Tidak Ada Slot Tersedia",
+          text: "Bengkel tutup atau belum memiliki slot booking pada tanggal tersebut.",
+          background: "#FFFFFF",
+          color: "#111111",
+        });
       }
     } catch (error) {
+      if (requestId !== slotRequestRef.current) return;
       Swal.fire({
         icon: "error",
         title: "Gagal Memuat Slot",
@@ -175,6 +188,7 @@ export default function BookingPage() {
   // 6. Submit Data ke Backend
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     if (!selectedBengkel || !formData.service_id) {
       Swal.fire({
         icon: "warning",
@@ -197,28 +211,32 @@ export default function BookingPage() {
     };
     
 
+    submittingRef.current = true;
+    setIsSubmitting(true);
     try {
       const data = await fetchWithAuth(`/api/bookings`, {
         method: "POST",
         body: JSON.stringify(payload),
       });
+      if (data === null) return;
 
       if (data?.success) {
+        const code = data.booking_code ? ` Kode booking: ${data.booking_code}.` : "";
         Swal.fire({
           icon: "success",
           title: "Booking Berhasil!",
-          text: `Pesanan Anda sudah masuk antrean bengkel.`,
+          text: `Pesanan Anda sudah masuk antrean bengkel.${code}`,
           background: "#FFFFFF",
           color: "#111111",
           confirmButtonColor: "#111111",
         }).then(() => {
-          window.location.href = "/";
+          router.push("/dashboard");
         });
       } else {
         Swal.fire({
           icon: "error",
           title: "Gagal Booking",
-          text: data.message || "Silakan coba lagi.",
+          text: data?.message || "Silakan coba lagi.",
           background: "#FFFFFF",
           color: "#111111",
         });
@@ -231,6 +249,9 @@ export default function BookingPage() {
         background: "#FFFFFF",
         color: "#111111",
       });
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -545,7 +566,8 @@ export default function BookingPage() {
               disabled={
                 !selectedBengkel ||
                 !formData.service_id ||
-                !formData.booking_time
+                !formData.booking_time ||
+                isSubmitting
               }
               className="w-full bg-[#111111] hover:bg-[#333333] disabled:bg-[#E5E5E5] disabled:text-[#9CA3AF] text-white font-bold py-4 rounded-xl shadow-lg transition mt-6 text-xs flex justify-center items-center gap-2"
             >
