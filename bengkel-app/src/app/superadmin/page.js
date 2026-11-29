@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import { motion, AnimatePresence } from "framer-motion";
 import { fetchWithAuth } from "@/utils/api";
+import { showErrorDialog } from "@/utils/feedback";
 import { clearStoredUser, readStoredUser } from "@/utils/session";
 import {
   LogOut,
@@ -104,8 +105,8 @@ export default function SuperadminDashboard() {
             router.push("/login");
           }
         })
-        .catch(() => {
-          // fetchWithAuth handle redirect ke /login jika 401
+        .catch((error) => {
+          showErrorDialog(error.message || "Gagal memuat profil superadmin.");
         });
       return;
     }
@@ -156,11 +157,16 @@ export default function SuperadminDashboard() {
 
   const handleAddBengkel = async (e) => {
     e.preventDefault();
-    const data = await fetchWithAuth(`/api/bengkels`, {
-      method: "POST",
-      body: JSON.stringify(newBengkel),
-    });
-    if (data?.success) {
+    try {
+      const data = await fetchWithAuth(`/api/bengkels`, {
+        method: "POST",
+        body: JSON.stringify(newBengkel),
+      });
+      if (data === null) return;
+      if (!data?.success) {
+        showErrorDialog(data?.message || "Gagal menambah bengkel.");
+        return;
+      }
       Swal.fire({
         icon: "success",
         title: "Berhasil",
@@ -171,6 +177,8 @@ export default function SuperadminDashboard() {
       });
       setNewBengkel({ name: "", address: "", phone: "" });
       fetchBengkels();
+    } catch (error) {
+      showErrorDialog(error.message);
     }
   };
 
@@ -184,10 +192,16 @@ export default function SuperadminDashboard() {
       color: "#f4f4f5",
     });
     if (confirm.isConfirmed) {
-      const data = await fetchWithAuth(`/api/bengkels/${id}`, {
-        method: "DELETE",
-      });
-      if (data?.success) fetchBengkels();
+      try {
+        const data = await fetchWithAuth(`/api/bengkels/${id}`, {
+          method: "DELETE",
+        });
+        if (data === null) return;
+        if (data?.success) fetchBengkels();
+        else showErrorDialog(data?.message || "Gagal menghapus bengkel.");
+      } catch (error) {
+        showErrorDialog(error.message);
+      }
     }
   };
 
@@ -237,11 +251,16 @@ export default function SuperadminDashboard() {
 
   const handleAddCustomer = async (e) => {
     e.preventDefault();
-    const data = await fetchWithAuth(`/api/users`, {
-      method: "POST",
-      body: JSON.stringify(newCustomer),
-    });
-    if (data?.success) {
+    try {
+      const data = await fetchWithAuth(`/api/users`, {
+        method: "POST",
+        body: JSON.stringify(newCustomer),
+      });
+      if (data === null) return;
+      if (!data?.success) {
+        showErrorDialog(data?.message || "Gagal menambah pelanggan.");
+        return;
+      }
       Swal.fire({
         icon: "success",
         title: "Berhasil",
@@ -252,6 +271,8 @@ export default function SuperadminDashboard() {
       });
       setNewCustomer({ name: "", whatsapp: "", password: "" });
       fetchCustomers();
+    } catch (error) {
+      showErrorDialog(error.message);
     }
   };
 
@@ -265,10 +286,16 @@ export default function SuperadminDashboard() {
       color: "#f4f4f5",
     });
     if (confirm.isConfirmed) {
-      const data = await fetchWithAuth(`/api/users/${id}`, {
-        method: "DELETE",
-      });
-      if (data?.success) fetchCustomers();
+      try {
+        const data = await fetchWithAuth(`/api/users/${id}`, {
+          method: "DELETE",
+        });
+        if (data === null) return;
+        if (data?.success) fetchCustomers();
+        else showErrorDialog(data?.message || "Gagal menghapus pelanggan.");
+      } catch (error) {
+        showErrorDialog(error.message);
+      }
     }
   };
 
@@ -287,10 +314,16 @@ export default function SuperadminDashboard() {
       color: "#f4f4f5",
     });
     if (confirm.isConfirmed) {
-      const data = await fetchWithAuth(`/api/vehicles/${id}`, {
-        method: "DELETE",
-      });
-      if (data?.success) fetchVehicles();
+      try {
+        const data = await fetchWithAuth(`/api/vehicles/${id}`, {
+          method: "DELETE",
+        });
+        if (data === null) return;
+        if (data?.success) fetchVehicles();
+        else showErrorDialog(data?.message || "Gagal menghapus kendaraan.");
+      } catch (error) {
+        showErrorDialog(error.message);
+      }
     }
   };
 
@@ -305,11 +338,16 @@ export default function SuperadminDashboard() {
       ? `/api/admin-bengkel/${formAdmin.id}`
       : `/api/admin-bengkel`;
     const method = isEditingAdmin ? "PUT" : "POST";
-    const data = await fetchWithAuth(url, {
-      method,
-      body: JSON.stringify(formAdmin),
-    });
-    if (data?.success) {
+    try {
+      const data = await fetchWithAuth(url, {
+        method,
+        body: JSON.stringify(formAdmin),
+      });
+      if (data === null) return;
+      if (!data?.success) {
+        showErrorDialog(data?.message || "Gagal menyimpan data admin.");
+        return;
+      }
       Swal.fire({
         icon: "success",
         title: "Berhasil",
@@ -320,15 +358,8 @@ export default function SuperadminDashboard() {
       });
       handleCancelEditAdmin();
       fetchAdminBengkels();
-    } else {
-      Swal.fire({
-        icon: "error",
-        title: "Gagal",
-        text: data.message,
-        background: "#09090b",
-        color: "#f4f4f5",
-        confirmButtonColor: "#dc2626",
-      });
+    } catch (error) {
+      showErrorDialog(error.message);
     }
   };
 
@@ -399,20 +430,23 @@ export default function SuperadminDashboard() {
       reason = result.value.trim();
     }
 
-    const data = await fetchWithAuth(`/api/superadmin-bookings/${id}`, {
-      method: "PUT",
-      body: JSON.stringify({ status: newStatus, reason }),
-    });
-    if (data?.success) {
-      fetchBookings();
-    } else {
-      Swal.fire({
-        icon: "error",
-        title: "Gagal mengubah status",
-        text: data?.message || "Terjadi kesalahan.",
-        background: "#09090b",
-        color: "#f4f4f5",
+    try {
+      const data = await fetchWithAuth(`/api/superadmin-bookings/${id}`, {
+        method: "PUT",
+        body: JSON.stringify({ status: newStatus, reason }),
       });
+      if (data?.success) {
+        fetchBookings();
+      } else {
+        showErrorDialog(
+          data?.message || "Terjadi kesalahan.",
+          { title: "Gagal mengubah status" },
+        );
+        fetchBookings();
+      }
+    } catch (error) {
+      showErrorDialog(error.message, { title: "Gagal mengubah status" });
+      fetchBookings();
     }
   };
 
@@ -460,10 +494,15 @@ export default function SuperadminDashboard() {
         color: "#f4f4f5",
         didOpen: () => Swal.showLoading(),
       });
-      const data = await fetchWithAuth(`/api/register-mitra/approve/${id}`, {
-        method: "POST",
-      });
-      if (data?.success) {
+      try {
+        const data = await fetchWithAuth(`/api/register-mitra/approve/${id}`, {
+          method: "POST",
+        });
+        if (data === null) return;
+        if (!data?.success) {
+          showErrorDialog(data?.message || "Gagal menyetujui pengajuan mitra.");
+          return;
+        }
         Swal.fire({
           icon: "success",
           title: "Berhasil!",
@@ -475,15 +514,8 @@ export default function SuperadminDashboard() {
         fetchMitraRequests();
         fetchBengkels();
         fetchAdminBengkels();
-      } else {
-        Swal.fire({
-          icon: "error",
-          title: "Gagal",
-          text: data.message,
-          background: "#09090b",
-          color: "#f4f4f5",
-          confirmButtonColor: "#dc2626",
-        });
+      } catch (error) {
+        showErrorDialog(error.message);
       }
     }
   };
@@ -500,10 +532,16 @@ export default function SuperadminDashboard() {
       color: "#f4f4f5",
     });
     if (confirm.isConfirmed) {
-      const data = await fetchWithAuth(`/api/register-mitra/reject/${id}`, {
-        method: "POST",
-      });
-      if (data?.success) fetchMitraRequests();
+      try {
+        const data = await fetchWithAuth(`/api/register-mitra/reject/${id}`, {
+          method: "POST",
+        });
+        if (data === null) return;
+        if (data?.success) fetchMitraRequests();
+        else showErrorDialog(data?.message || "Gagal menolak pengajuan mitra.");
+      } catch (error) {
+        showErrorDialog(error.message);
+      }
     }
   };
 
