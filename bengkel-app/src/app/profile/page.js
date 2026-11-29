@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import CustomerNavbar from '../../components/CustomerNavbar';
+import { fetchWithAuth } from '@/utils/api';
 import { validatePasswordPolicy } from '@/utils/validation';
 import { clearStoredUser, readStoredUser, storeUser } from '@/utils/session';
 import { LogOut, User, Phone, Lock, Edit3, X, Eye, EyeOff, Check, ShieldCheck } from 'lucide-react';
@@ -147,6 +148,7 @@ export default function ProfilePage() {
 
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
+  const verifyingRef = useRef(false);
 
   const setField = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
@@ -163,11 +165,8 @@ export default function ProfilePage() {
         const stored = readStoredUser();
         if (stored) setUser(stored);
 
-        const res = await fetch(`${API_BASE_URL}/users/profile`, {
-          credentials: 'same-origin',
-        });
-        const data = await res.json();
-        if (res.ok && data?.success && data?.user) {
+        const data = await fetchWithAuth(`${API_BASE_URL}/users/profile`);
+        if (data?.success && data?.user) {
           setUser(data.user);
           storeUser(data.user);
         }
@@ -200,17 +199,15 @@ export default function ProfilePage() {
   };
 
   const requestOtp = async () => {
-    const res = await fetch(`${API_BASE_URL}/users/profile/request-update-otp`, {
+    const data = await fetchWithAuth(`${API_BASE_URL}/users/profile/request-update-otp`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'same-origin',
       body: JSON.stringify({
         name: form.name.trim() !== user?.name ? form.name.trim() : undefined,
         password: form.password || undefined,
       }),
     });
-    const data = await res.json();
-    if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal mengirim OTP');
+    if (data === null) return;
+    if (!data?.success) throw new Error(data?.message || 'Gagal mengirim OTP');
   };
 
   const handleSubmitEdit = async () => {
@@ -252,21 +249,21 @@ export default function ProfilePage() {
   };
 
   const handleVerify = async (otpValue = form.otp) => {
+    if (verifyingRef.current) return;
     const otp = otpValue.trim();
     if (!/^[0-9]{6}$/.test(otp)) {
       setErrors({ otp: 'OTP harus terdiri dari 6 angka' });
       return;
     }
+    verifyingRef.current = true;
     try {
       setVerifying(true);
-      const res = await fetch(`${API_BASE_URL}/users/profile`, {
+      const data = await fetchWithAuth(`${API_BASE_URL}/users/profile`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
         body: JSON.stringify({ otp }),
       });
-      const data = await res.json();
-      if (!res.ok || !data?.success) throw new Error(data?.message || 'Kode OTP tidak valid');
+      if (data === null) return;
+      if (!data?.success) throw new Error(data?.message || 'Kode OTP tidak valid');
 
       setUser(data.user);
       storeUser(data.user);
@@ -276,6 +273,7 @@ export default function ProfilePage() {
       setErrors({ otp: err.message || 'Kode OTP tidak valid' });
       showToast(err.message || 'Terjadi kesalahan, silakan coba lagi', 'error');
     } finally {
+      verifyingRef.current = false;
       setVerifying(false);
     }
   };

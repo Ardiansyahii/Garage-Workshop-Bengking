@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Swal from "sweetalert2";
 import { Wrench, ShieldCheck, ArrowLeft, ArrowRight } from "lucide-react";
 
 function VerifyContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const [whatsapp, setWhatsapp] = useState(
     () => searchParams.get("whatsapp") || "",
   );
@@ -16,17 +17,29 @@ function VerifyContent() {
 
   const handleVerify = async (e) => {
     e.preventDefault();
+    const code = otp.trim();
+    if (!/^[0-9]{6}$/.test(code)) {
+      Swal.fire({
+        icon: "warning",
+        title: "Kode OTP tidak valid",
+        text: "Masukkan 6 digit angka yang dikirim ke WhatsApp Anda.",
+        confirmButtonColor: "#dc2626",
+        background: "#09090b",
+        color: "#f4f4f5",
+      });
+      return;
+    }
     setIsLoading(true);
 
     try {
       const res = await fetch("/api/auth/verify-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ whatsapp, otp }),
+        body: JSON.stringify({ whatsapp, otp: code }),
       });
       const data = await res.json();
 
-      if (data.success) {
+      if (data?.success) {
         Swal.fire({
           icon: "success",
           title: "Verifikasi Berhasil!",
@@ -35,13 +48,13 @@ function VerifyContent() {
           background: "#09090b",
           color: "#f4f4f5",
         }).then(() => {
-          window.location.href = "/login";
+          router.push("/login");
         });
       } else {
         Swal.fire({
           icon: "error",
           title: "Gagal Verifikasi",
-          text: data.message || "Kode OTP salah.",
+          text: data?.message || "Kode OTP salah.",
           confirmButtonColor: "#dc2626",
           background: "#09090b",
           color: "#f4f4f5",
@@ -126,6 +139,8 @@ function VerifyContent() {
                 </span>
                 <input
                   type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   maxLength={6}
                   required
                   value={otp}

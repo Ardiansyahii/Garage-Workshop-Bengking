@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
+import { validatePasswordPolicy } from "@/utils/validation";
 import { motion } from "framer-motion";
 import {
   Wrench,
@@ -28,6 +30,7 @@ const staggerContainer = {
 };
 
 export default function RegisterPage() {
+  const router = useRouter();
   const [formData, setFormData] = useState({
     name: "",
     whatsapp: "",
@@ -41,6 +44,18 @@ export default function RegisterPage() {
 
   const handleRegister = async (e) => {
     e.preventDefault();
+    const policyError = validatePasswordPolicy(formData.password);
+    if (policyError) {
+      Swal.fire({
+        icon: "warning",
+        title: "Password belum memenuhi syarat",
+        text: policyError,
+        confirmButtonColor: "#171717",
+        background: "#FFFFFF",
+        color: "#171717",
+      });
+      return;
+    }
     setIsLoading(true);
 
     try {
@@ -61,7 +76,7 @@ export default function RegisterPage() {
           color: "#171717",
         }).then(() => {
           // Arahkan ke halaman verifikasi OTP dengan membawa nomor WA
-          window.location.href = `/verify?whatsapp=${formData.whatsapp}`;
+          router.push(`/verify?whatsapp=${encodeURIComponent(formData.whatsapp)}`);
         });
       } else {
         Swal.fire({
@@ -292,7 +307,7 @@ export default function RegisterPage() {
                   value={formData.password}
                   onChange={handleChange}
                   className="w-full bg-white border border-zinc-200 pl-10 pr-4 py-3.5 rounded-xl text-sm text-neutral-900 placeholder:text-zinc-400 outline-none focus:border-black focus:ring-2 focus:ring-black/10 transition-all shadow-inner"
-                  placeholder="••••••••"
+                  placeholder="Min. 8 karakter (A, a, 1)"
                 />
               </div>
             </div>
