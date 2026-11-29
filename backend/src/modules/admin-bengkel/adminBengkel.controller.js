@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import db from "../../shared/config/db.js";
 import { hashPassword, validatePassword } from "../../shared/utils/helpers.js";
+import { normalizeWhatsAppNumber } from "../../shared/utils/fonnte.js";
 
 // ==========================================
 // 1. GET: Ambil Semua Admin Bengkel (dengan Pagination)
@@ -62,8 +63,9 @@ export const getAllAdminBengkels = async (req, res, next) => {
 export const createAdminBengkel = async (req, res, next) => {
   try {
     const { name, whatsapp, password, bengkel_id } = req.body;
+    const normalizedWhatsapp = normalizeWhatsAppNumber(whatsapp);
 
-    if (!name || !whatsapp || !password || !bengkel_id) {
+    if (!name || !normalizedWhatsapp || !password || !bengkel_id) {
       return res
         .status(400)
         .json({ success: false, message: "Semua data wajib diisi!" });
@@ -78,8 +80,8 @@ export const createAdminBengkel = async (req, res, next) => {
     }
 
     const [existing] = await db.query(
-      "SELECT id FROM users WHERE whatsapp = ?",
-      [whatsapp],
+      "SELECT id FROM users WHERE whatsapp IN (?, ?)",
+      [whatsapp.trim(), normalizedWhatsapp],
     );
     if (existing.length > 0) {
       return res
@@ -102,7 +104,7 @@ export const createAdminBengkel = async (req, res, next) => {
 
     await db.query(
       "INSERT INTO users (name, whatsapp, password, role, bengkel_id) VALUES (?, ?, ?, 'admin_bengkel', ?)",
-      [name, whatsapp, hashedPassword, bengkel_id],
+      [name, normalizedWhatsapp, hashedPassword, bengkel_id],
     );
 
     return res
@@ -122,7 +124,7 @@ export const updateAdminBengkel = async (req, res, next) => {
     const { name, whatsapp, password, bengkel_id } = req.body;
 
     const [existing] = await db.query(
-      "SELECT id FROM users WHERE id = ? AND role = 'admin_bengkel'",
+      "SELECT id, whatsapp FROM users WHERE id = ? AND role = 'admin_bengkel'",
       [id],
     );
     if (existing.length === 0) {
@@ -132,10 +134,20 @@ export const updateAdminBengkel = async (req, res, next) => {
       });
     }
 
+    const normalizedWhatsapp = whatsapp
+      ? normalizeWhatsAppNumber(whatsapp)
+      : existing[0].whatsapp;
+    if (!normalizedWhatsapp) {
+      return res.status(400).json({
+        success: false,
+        message: "Nomor WhatsApp tidak valid.",
+      });
+    }
+
     if (whatsapp) {
       const [whatsappCheck] = await db.query(
-        "SELECT id FROM users WHERE whatsapp = ? AND id != ?",
-        [whatsapp, id],
+        "SELECT id FROM users WHERE whatsapp IN (?, ?) AND id != ?",
+        [whatsapp.trim(), normalizedWhatsapp, id],
       );
       if (whatsappCheck.length > 0) {
         return res.status(400).json({
@@ -170,12 +182,12 @@ export const updateAdminBengkel = async (req, res, next) => {
       const hashedPassword = await hashPassword(password);
       await db.query(
         "UPDATE users SET name = ?, whatsapp = ?, password = ?, bengkel_id = ? WHERE id = ? AND role = 'admin_bengkel'",
-        [name, whatsapp, hashedPassword, bengkel_id, id],
+        [name, normalizedWhatsapp, hashedPassword, bengkel_id, id],
       );
     } else {
       await db.query(
         "UPDATE users SET name = ?, whatsapp = ?, bengkel_id = ? WHERE id = ? AND role = 'admin_bengkel'",
-        [name, whatsapp, bengkel_id, id],
+        [name, normalizedWhatsapp, bengkel_id, id],
       );
     }
 

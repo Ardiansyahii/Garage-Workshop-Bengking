@@ -1,6 +1,21 @@
 import db from "../../shared/config/db.js";
-import { sendWhatsAppNotification } from "../../shared/utils/fonnte.js";
+import {
+  normalizeWhatsAppNumber,
+  sendWhatsAppNotification,
+} from "../../shared/utils/fonnte.js";
 import { hashPassword, validatePassword } from "../../shared/utils/helpers.js";
+
+const notifyMitraContact = (target, message, context) => {
+  sendWhatsAppNotification(target, message)
+    .then((result) => {
+      if (!result.success) {
+        console.error(`Notifikasi mitra gagal (${context}):`, result.message);
+      }
+    })
+    .catch((error) => {
+      console.error(`Notifikasi mitra gagal (${context}):`, error.message);
+    });
+};
 
 // ==========================================
 // 1. POST: Kirim Pengajuan Kemitraan (Public)
@@ -9,10 +24,11 @@ export const createMitraRequest = async (req, res, next) => {
   try {
     const { owner_name, whatsapp, password, bengkel_name, address, phone } =
       req.body;
+    const normalizedWhatsapp = normalizeWhatsAppNumber(whatsapp);
 
     if (
       !owner_name ||
-      !whatsapp ||
+      !normalizedWhatsapp ||
       !password ||
       !bengkel_name ||
       !address ||
@@ -32,12 +48,12 @@ export const createMitraRequest = async (req, res, next) => {
     }
 
     const [existingUser] = await db.query(
-      "SELECT id FROM users WHERE whatsapp = ?",
-      [whatsapp],
+      "SELECT id FROM users WHERE whatsapp IN (?, ?)",
+      [whatsapp.trim(), normalizedWhatsapp],
     );
     const [pendingRequest] = await db.query(
-      "SELECT id FROM mitra_requests WHERE whatsapp = ? AND status = 'pending'",
-      [whatsapp],
+      "SELECT id FROM mitra_requests WHERE whatsapp IN (?, ?) AND status = 'pending'",
+      [whatsapp.trim(), normalizedWhatsapp],
     );
 
     if (existingUser.length > 0 || pendingRequest.length > 0) {
@@ -52,16 +68,14 @@ export const createMitraRequest = async (req, res, next) => {
 
     await db.query(
       "INSERT INTO mitra_requests (owner_name, whatsapp, password, bengkel_name, address, phone, status) VALUES (?, ?, ?, ?, ?, ?, 'pending')",
-      [owner_name, whatsapp, hashedPassword, bengkel_name, address, phone],
+      [owner_name, normalizedWhatsapp, hashedPassword, bengkel_name, address, phone],
     );
 
     const superadminNumber = process.env.SUPERADMIN_WHATSAPP;
     if (superadminNumber) {
       const superadminMessage = `👋 Ada pengajuan mitra baru!\n\nNama Pemilik: *${owner_name}*\nNama Bengkel: *${bengkel_name}*\nNomor WA: *${whatsapp}*\nAlamat: ${address}\n\nSilakan cek halaman verifikasi mitra.`;
 
-      sendWhatsAppNotification(superadminNumber, superadminMessage).catch(
-        () => {},
-      );
+      notifyMitraContact(superadminNumber, superadminMessage, "pengajuan");
     }
 
     return res.status(201).json({
@@ -120,7 +134,7 @@ export const approveMitraRequest = async (req, res, next) => {
     const { id } = req.params;
 
     const [requestData] = await connection.query(
-      "SELECT * FROM mitra_requests WHERE id = ?",
+      "SELECT * FROM mitra_requests WHERE id = ? FOR UPDATE",
       [id],
     );
     if (requestData.length === 0) {
@@ -150,7 +164,12 @@ export const approveMitraRequest = async (req, res, next) => {
 
     await connection.query(
       "INSERT INTO users (name, whatsapp, password, role, bengkel_id) VALUES (?, ?, ?, 'admin_bengkel', ?)",
-      [data.owner_name, data.whatsapp, data.password, newBengkelId],
+      [
+        data.owner_name,
+        normalizeWhatsAppNumber(data.whatsapp),
+        data.password,
+        newBengkelId,
+      ],
     );
 
     await connection.query(
@@ -162,7 +181,7 @@ export const approveMitraRequest = async (req, res, next) => {
     connection.release();
 
     const approvalMessage = `Selamat! Pengajuan mitra Anda untuk bengkel *${data.bengkel_name}* telah *disetujui*.\n\nAkun admin bengkel Anda sudah aktif. Silakan login untuk mengelola bengkel.`;
-    sendWhatsAppNotification(data.whatsapp, approvalMessage).catch(() => {});
+    notifyMitraContact(data.whatsapp, approvalMessage, "persetujuan");
 
     return res.status(200).json({
       success: true,
@@ -179,14 +198,20 @@ export const approveMitraRequest = async (req, res, next) => {
 // 4. POST: Tolak (Reject) Pengajuan
 // ==========================================
 export const rejectMitraRequest = async (req, res, next) => {
+  const connection = await db.getConnection();
+  let transactionStarted = false;
   try {
+    await connection.beginTransaction();
+    transactionStarted = true;
     const { id } = req.params;
-    const [requestData] = await db.query(
-      "SELECT id, whatsapp, bengkel_name, status FROM mitra_requests WHERE id = ?",
+    const [requestData] = await connection.query(
+      "SELECT id, whatsapp, bengkel_name, status FROM mitra_requests WHERE id = ? FOR UPDATE",
       [id],
     );
 
     if (requestData.length === 0) {
+      await connection.rollback();
+      transactionStarted = false;
       return res
         .status(404)
         .json({ success: false, message: "Data tidak ditemukan." });
@@ -195,24 +220,32 @@ export const rejectMitraRequest = async (req, res, next) => {
     const data = requestData[0];
 
     if (data.status !== "pending") {
+      await connection.rollback();
+      transactionStarted = false;
       return res.status(400).json({
         success: false,
         message: "Pengajuan ini sudah diproses sebelumnya.",
       });
     }
 
-    await db.query(
-      "UPDATE mitra_requests SET status = 'rejected' WHERE id = ?",
+    await connection.query(
+      "UPDATE mitra_requests SET status = 'rejected' WHERE id = ? AND status = 'pending'",
       [id],
     );
 
+    await connection.commit();
+    transactionStarted = false;
+
     const rejectedMessage = `Mohon maaf, pengajuan mitra untuk bengkel *${data.bengkel_name}* belum dapat disetujui saat ini.\n\nSilakan cek kembali data dan kirim ulang pengajuan dengan informasi yang valid.`;
-    sendWhatsAppNotification(data.whatsapp, rejectedMessage).catch(() => {});
+    notifyMitraContact(data.whatsapp, rejectedMessage, "penolakan");
 
     return res
       .status(200)
       .json({ success: true, message: "Pengajuan mitra ditolak." });
   } catch (error) {
+    if (transactionStarted) await connection.rollback();
     next(error);
+  } finally {
+    connection.release();
   }
 };

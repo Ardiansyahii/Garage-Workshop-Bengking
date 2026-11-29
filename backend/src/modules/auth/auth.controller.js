@@ -190,8 +190,8 @@ export const login = async (req, res, next) => {
     }
 
     const [users] = await db.query(
-      "SELECT id, name, whatsapp, password, role, bengkel_id FROM users WHERE whatsapp = ?",
-      [normalizedWhatsapp],
+      "SELECT id, name, whatsapp, password, role, bengkel_id FROM users WHERE whatsapp IN (?, ?) ORDER BY (whatsapp = ?) DESC LIMIT 1",
+      [normalizedWhatsapp, whatsapp.trim(), normalizedWhatsapp],
     );
 
     if (users.length === 0) {
@@ -268,7 +268,7 @@ export const requestPasswordResetOtp = async (req, res, next) => {
     );
 
     if (users.length === 0) {
-      return res.status(404).json({
+      return res.status(200).json({
         success: true,
         message: "Jika nomor tersebut terdaftar, kode OTP akan dikirim ke WhatsApp.",
       });
@@ -284,7 +284,7 @@ export const requestPasswordResetOtp = async (req, res, next) => {
 
     const sendResult = await sendWhatsAppNotification(
       normalizedWhatsapp,
-      `Kode OTP untuk reset password Apex Garage adalah *${otp}*.\n\nKode ini berlaku selama 5 menit.`,
+      `Kode OTP untuk reset password BengkelKu adalah *${otp}*.\n\nKode ini berlaku selama 5 menit.`,
     );
 
     if (!sendResult?.success) {

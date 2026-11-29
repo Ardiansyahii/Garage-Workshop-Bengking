@@ -74,6 +74,12 @@ export default function UserDashboard() {
     const result = await Swal.fire({
       title: "Batalkan booking?",
       text: "Booking yang masih menunggu akan langsung dibatalkan.",
+      input: "textarea",
+      inputAttributes: { maxlength: 500 },
+      inputLabel: "Alasan pembatalan",
+      inputPlaceholder: "Tuliskan alasan pembatalan",
+      inputValidator: (value) =>
+        value?.trim() ? undefined : "Alasan pembatalan wajib diisi.",
       showCancelButton: true,
       confirmButtonText: "Ya, batalkan",
       cancelButtonText: "Kembali",
@@ -87,6 +93,7 @@ export default function UserDashboard() {
       try {
         const data = await fetchWithAuth(`/api/bookings/${bookingId}/cancel`, {
           method: "PATCH",
+          body: JSON.stringify({ reason: result.value }),
         });
 
         if (data?.success) {
@@ -136,6 +143,8 @@ export default function UserDashboard() {
           <input type="date" id="swal-date" class="swal2-input" style="background: #F1F1F1; color: #111111; border: 1px solid #E5E5E5; margin: 0; width: 100%;">
           <label>Jam Baru (slot 1 jam):</label>
           <input type="time" id="swal-time" class="swal2-input" style="background: #F1F1F1; color: #111111; border: 1px solid #E5E5E5; margin: 0; width: 100%;">
+          <label>Alasan perubahan jadwal:</label>
+          <textarea id="swal-reason" maxlength="500" class="swal2-textarea" placeholder="Tuliskan alasan perubahan jadwal" style="background: #F1F1F1; color: #111111; border: 1px solid #E5E5E5; margin: 0; width: 100%;"></textarea>
         </div>
       `,
       focusConfirm: false,
@@ -149,10 +158,11 @@ export default function UserDashboard() {
       preConfirm: () => {
         const date = document.getElementById("swal-date").value;
         const time = document.getElementById("swal-time").value;
-        if (!date || !time) {
-          Swal.showValidationMessage("Tanggal dan jam wajib diisi.");
+        const reason = document.getElementById("swal-reason").value.trim();
+        if (!date || !time || !reason) {
+          Swal.showValidationMessage("Tanggal, jam, dan alasan wajib diisi.");
         }
-        return { date, time };
+        return { date, time, reason };
       },
     });
 
@@ -163,6 +173,7 @@ export default function UserDashboard() {
           body: JSON.stringify({
             booking_date: formValues.date,
             booking_time: formValues.time,
+            reason: formValues.reason,
           }),
         });
         if (data?.success) {
@@ -374,6 +385,23 @@ export default function UserDashboard() {
                     )}
                   </div>
                 </div>
+
+                {(booking.cancellation_reason ||
+                  booking.latest_reschedule_reason) && (
+                  <div className="mt-4 space-y-1 text-xs text-[#4B5563]">
+                    {booking.cancellation_reason && (
+                      <p>
+                        Alasan pembatalan: {booking.cancellation_reason}
+                      </p>
+                    )}
+                    {booking.latest_reschedule_reason && (
+                      <p>
+                        Alasan perubahan jadwal:{" "}
+                        {booking.latest_reschedule_reason}
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {booking.status === "Diproses" && (
                   <div className="mt-5 pt-4 border-t border-[#E5E5E5] flex items-center gap-2 text-[#111111] text-xs font-medium animate-pulse">

@@ -7,9 +7,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Wrench,
   ArrowRight,
-  Star,
+  Menu,
+  X,
   ChevronDown,
-  XCircle,
   CheckCircle2,
   Car,
   Monitor,
@@ -17,7 +17,6 @@ import {
   Search,
   Calendar,
   Activity,
-  MessageSquare,
   AlertTriangle,
   MapPin,
   BadgeDollarSign,
@@ -46,6 +45,7 @@ const staggerChildren = {
 export default function LandingPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [openFaq, setOpenFaq] = useState(null);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // Refs untuk GSAP
   const containerRef = useRef(null);
@@ -173,8 +173,7 @@ export default function LandingPage() {
       {/* 1. NAVBAR */}
       <nav className="fixed top-0 w-full z-50 px-6 py-4 flex justify-between items-center bg-white/70 backdrop-blur-md border-b border-black/[0.06]">
         <div className="text-xl font-black tracking-tighter flex items-center gap-2">
-          <Wrench className="w-5 h-5 text-zinc-900" />APEX 
-          <span className="text-zinc-500">GARAGE</span>
+          <Wrench className="w-5 h-5 text-zinc-900" />Bengkel<span className="text-zinc-500">Ku</span>
         </div>
         <div className="hidden md:flex gap-8 text-sm font-semibold">
           <Link
@@ -196,6 +195,32 @@ export default function LandingPage() {
             Daftar
           </Link>
         </div>
+        <button
+          type="button"
+          className="md:hidden p-2 text-zinc-900"
+          aria-label={isMobileMenuOpen ? "Tutup menu" : "Buka menu"}
+          aria-expanded={isMobileMenuOpen}
+          aria-controls="mobile-navigation"
+          onClick={() => setIsMobileMenuOpen((isOpen) => !isOpen)}
+        >
+          {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+        </button>
+        {isMobileMenuOpen && (
+          <div
+            id="mobile-navigation"
+            className="absolute left-0 right-0 top-full flex flex-col gap-4 border-b border-zinc-200 bg-white px-6 py-5 text-sm font-semibold shadow-lg md:hidden"
+          >
+            <Link href="/register-mitra" onClick={() => setIsMobileMenuOpen(false)}>
+              Jadi Mitra
+            </Link>
+            <Link href="/login" onClick={() => setIsMobileMenuOpen(false)}>
+              Masuk
+            </Link>
+            <Link href="/register" onClick={() => setIsMobileMenuOpen(false)}>
+              Daftar
+            </Link>
+          </div>
+        )}
       </nav>
 
      {/* 2. HERO BESAR (Sticky/Pinned untuk Overlapping efek) */}
@@ -229,14 +254,14 @@ export default function LandingPage() {
               variants={fadeUp}
               className="text-5xl md:text-7xl lg:text-6xl xl:text-7xl 2xl:text-8xl font-black tracking-tighter leading-[0.9] mb-8 uppercase"
             >
-              Servis{" "}
+              Booking{" "}
               <span className="text-zinc-400 text-transparent bg-clip-text bg-gradient-to-b from-zinc-400 to-zinc-600">
-                Cerdas.
+                Servis.
               </span>
               <br />
-              Nol Waktu
+              Jadwal Lebih
               <br />
-              Tunggu.
+              Teratur.
             </motion.h1>
 
             {/* Subjudul */}
@@ -244,9 +269,8 @@ export default function LandingPage() {
               variants={fadeUp}
               className="text-zinc-600 max-w-xl text-lg md:text-xl leading-relaxed mb-10"
             >
-              Hindari praktik harga gelap dan antrean panjang. Pilih bengkel,
-              konfirmasi harga di awal, dan pantau status perbaikan kendaraanmu
-              secara presisi.
+              Pilih bengkel dan slot yang tersedia, lihat layanan serta harga
+              yang terdaftar, lalu cek status booking dari akun Anda.
             </motion.p>
 
             {/* Primary CTA */}
@@ -276,10 +300,10 @@ export default function LandingPage() {
 
               <Image
                 src="/assets/hero-vehicle.png"
-                alt="Mobil dan sepeda motor yang dapat diservis melalui APEX GARAGE"
+                alt="Mobil dan sepeda motor yang dapat diservis melalui BengkelKu"
                 fill
                 priority
-                quality={85}
+                quality={75}
                 sizes="(min-width: 1024px) 70vw, 100vw"
                 className="object-cover object-[50%_65%] scale-[1.28] mix-blend-multiply"
                 style={{
@@ -296,7 +320,7 @@ export default function LandingPage() {
             </div>
           </motion.div>
 
-          {/* Statistik (Masuk ke dalam Hero) */}
+          {/* Ringkasan fitur */}
           <motion.div
             initial="hidden"
             animate="visible"
@@ -304,29 +328,29 @@ export default function LandingPage() {
             className="grid grid-cols-2 md:grid-cols-3 gap-8 mt-10 lg:mt-0 pb-10 border-t border-zinc-200 pt-8 w-full max-w-4xl lg:col-start-1 lg:row-start-2"
           >
             <motion.div variants={fadeUp} className="space-y-1">
-              <h3 className="text-3xl md:text-5xl font-black text-zinc-900">
-                10.000+
+              <h3 className="text-xl md:text-2xl font-black text-zinc-900">
+                Booking Online
               </h3>
               <p className="font-mono text-xs text-zinc-500 uppercase tracking-widest">
-                Booking
+                Pilih layanan dan slot tersedia
               </p>
             </motion.div>
             <motion.div
               variants={fadeUp}
               className="space-y-1 col-span-2 md:col-span-1"
             >
-              <h3 className="text-3xl md:text-5xl font-black text-zinc-900">
-                98%
+              <h3 className="text-xl md:text-2xl font-black text-zinc-900">
+                Status Booking
               </h3>
               <p className="font-mono text-xs text-zinc-500 uppercase tracking-widest">
-                Customer Satisfaction
+                Lihat pembaruan status dari akun
               </p>
             </motion.div>
           </motion.div>
         </div>
       </section>
 
-      {/* 3. PARTNER & STATISTIK (Overlapping Hero) */}
+      {/* 3. FITUR UTAMA */}
       <section className="relative z-10 bg-[#FAFAFA] pt-20 pb-10 border-t border-zinc-200">
         <motion.div
           initial="hidden"
@@ -336,21 +360,21 @@ export default function LandingPage() {
           className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-3 gap-6 text-center divide-y md:divide-y-0 md:divide-x divide-zinc-200"
         >
           <motion.div variants={fadeUp} className="py-8">
-            <h3 className="text-5xl font-black text-zinc-900 mb-2">500+</h3>
+            <h3 className="text-2xl font-black text-zinc-900 mb-2">Pilih Bengkel</h3>
             <p className="font-mono text-zinc-500 uppercase tracking-widest text-sm">
-              Mitra Bengkel
+              Lihat bengkel yang tersedia
             </p>
           </motion.div>
           <motion.div variants={fadeUp} className="py-8">
-            <h3 className="text-5xl font-black text-zinc-900 mb-2">20K+</h3>
+            <h3 className="text-2xl font-black text-zinc-900 mb-2">Pilih Jadwal</h3>
             <p className="font-mono text-zinc-500 uppercase tracking-widest text-sm">
-              Booking Sukses
+              Gunakan slot sesuai kapasitas
             </p>
           </motion.div>
           <motion.div variants={fadeUp} className="py-8">
-            <h3 className="text-5xl font-black text-zinc-900 mb-2">98%</h3>
+            <h3 className="text-2xl font-black text-zinc-900 mb-2">Kelola Booking</h3>
             <p className="font-mono text-zinc-500 uppercase tracking-widest text-sm">
-              Satisfaction Rate
+              Cek status dan riwayat
             </p>
           </motion.div>
         </motion.div>
@@ -406,7 +430,7 @@ export default function LandingPage() {
         <div className="max-w-5xl mx-auto">
           <div className="text-center mb-16">
             <p className="text-zinc-500 font-mono text-sm tracking-widest mb-4 uppercase">
-              Inovasi APEX GARAGE
+              Inovasi BengkelKu
             </p>
             <h2 className="text-4xl md:text-6xl font-black tracking-tighter">
               Kendali Penuh di
@@ -426,17 +450,17 @@ export default function LandingPage() {
               {
                 icon: Smartphone,
                 title: "Booking Online",
-                desc: "Amankan slot mekanik dari rumah. Datang langsung dikerjakan.",
+                desc: "Pilih bengkel, layanan, tanggal, dan slot yang masih tersedia.",
               },
               {
                 icon: Activity,
-                title: "Realtime Tracking",
-                desc: "Pantau setiap proses servis (diagnosa, bongkar, selesai) via HP.",
+                title: "Status Booking",
+                desc: "Lihat status Menunggu, Diproses, Selesai, atau Batal dari akun.",
               },
               {
                 icon: CheckCircle2,
-                title: "Harga Transparan",
-                desc: "Estimasi biaya di depan. Setujui di aplikasi sebelum dikerjakan.",
+                title: "Info Layanan",
+                desc: "Periksa layanan dan harga yang dicatat bengkel sebelum booking.",
               },
             ].map((item, i) => (
               <motion.div
@@ -463,7 +487,7 @@ export default function LandingPage() {
               key={i}
               className="text-6xl md:text-8xl font-black text-white leading-none mr-8 tracking-tighter uppercase"
             >
-              APEX GARAGE - WORKFLOW -
+              BengkelKu - WORKFLOW -
             </h2>
           ))}
         </div>
@@ -485,25 +509,25 @@ export default function LandingPage() {
                 step: "01",
                 icon: Search,
                 title: "Cari",
-                desc: "Temukan bengkel terdekat",
+                desc: "Lihat bengkel yang tersedia",
               },
               {
                 step: "02",
                 icon: Calendar,
                 title: "Booking",
-                desc: "Pilih tanggal & jam pasti",
+                desc: "Pilih tanggal dan slot tersedia",
               },
               {
                 step: "03",
                 icon: Car,
                 title: "Datang",
-                desc: "Langsung masuk tanpa antre",
+                desc: "Datang sesuai jadwal booking",
               },
               {
                 step: "04",
                 icon: Activity,
                 title: "Pantau",
-                desc: "Cek progres dari HP Anda",
+                desc: "Lihat status booking dari akun",
               },
             ].map((item, i) => (
               <motion.div
@@ -550,7 +574,7 @@ export default function LandingPage() {
             <div className="flex gap-2 border-b border-zinc-200 pb-4 mb-4">
               <Monitor className="w-5 h-5 text-zinc-500" />
               <span className="text-xs font-mono text-zinc-500">
-                app.APEXGARAGE.id/dashboard
+                app.bengkelku.id/dashboard
               </span>
             </div>
             <div className="flex-1 flex gap-6">
@@ -579,20 +603,15 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 8. TESTIMONI */}
+      {/* 8. ALUR BOOKING */}
       <section className="py-32 px-6 bg-[#FAFAFA] relative z-20 border-t border-zinc-200">
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col md:flex-row justify-between items-end mb-16 gap-6">
             <h2 className="text-4xl md:text-5xl font-black tracking-tighter">
-              Dipercaya Oleh
+              Alur Booking
               <br />
-              Pengendara Cerdas.
+              yang Tercatat.
             </h2>
-            <div className="flex gap-1 text-zinc-900">
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} className="w-6 h-6 fill-current" />
-              ))}
-            </div>
           </div>
 
           <motion.div
@@ -604,33 +623,29 @@ export default function LandingPage() {
           >
             {[
               {
-                name: "Budi S.",
-                role: "Driver Online",
-                msg: "Sangat membantu! Saya tidak perlu kehilangan waktu narik karena antre di bengkel. Datang langsung ganti oli.",
+                title: "Pilih layanan dan kendaraan",
+                msg: "Pilih bengkel, layanan, dan kendaraan yang akan diservis.",
               },
               {
-                name: "Anita K.",
-                role: "Pekerja Kantoran",
-                msg: "Dulu sering takut ditipu bengkel soal harga. Di APEX GARAGE, harganya fix di awal. Sangat transparan.",
+                title: "Tentukan jadwal",
+                msg: "Pilih tanggal dan slot yang tersedia, lalu kirim booking.",
               },
               {
-                name: "Ridwan M.",
-                role: "Klub Mobil",
-                msg: "Fitur realtime tracking-nya gila. Saya bisa tahu mobil saya sedang di-scan atau dibongkar dari HP.",
+                title: "Pantau status booking",
+                msg: "Periksa status dan riwayat booking dari akun pelanggan.",
               },
-            ].map((testi, i) => (
+            ].map((item, i) => (
               <motion.div
                 key={i}
                 variants={fadeUp}
                 className="bg-white border border-zinc-200 p-8 rounded-3xl flex flex-col justify-between"
               >
-                <MessageSquare className="w-8 h-8 text-zinc-300 mb-6" />
+                <Wrench className="w-8 h-8 text-zinc-300 mb-6" />
                 <p className="text-zinc-700 text-sm leading-relaxed mb-8">
-                  &ldquo;{testi.msg}&rdquo;
+                  {item.msg}
                 </p>
                 <div className="border-t border-zinc-200 pt-4 mt-auto">
-                  <p className="font-bold text-zinc-900">{testi.name}</p>
-                  <p className="text-xs text-zinc-500">{testi.role}</p>
+                  <p className="font-bold text-zinc-900">{item.title}</p>
                 </div>
               </motion.div>
             ))}
@@ -647,16 +662,16 @@ export default function LandingPage() {
           <div className="space-y-4">
             {[
               {
-                q: "Apakah platform ini gratis untuk pemilik mobil?",
-                a: "Ya. Akun pengguna 100% gratis. Anda hanya membayar biaya servis ke bengkel terkait.",
+                q: "Apakah booking langsung terkonfirmasi?",
+                a: "Booking tersimpan dengan status Menunggu. Statusnya dapat dilihat dari akun setelah bengkel memperbarui prosesnya.",
               },
               {
-                q: "Bagaimana jika ada kerusakan tambahan yang ditemukan mekanik?",
-                a: "Mekanik akan mengupdate sistem. Anda akan menerima notifikasi estimasi biaya tambahan, dan bengkel baru akan bekerja SETELAH Anda menekan tombol Setuju di aplikasi.",
+                q: "Bagaimana informasi biaya servis?",
+                a: "Aplikasi menampilkan harga layanan yang dicatat bengkel. Konfirmasi biaya akhir atau pekerjaan tambahan dilakukan langsung dengan bengkel.",
               },
               {
                 q: "Apakah saya bisa membatalkan jadwal?",
-                a: "Bisa, pembatalan gratis dapat dilakukan maksimal 2 jam sebelum jadwal yang telah ditentukan.",
+                a: "Bisa selama status booking masih Menunggu. Pembatalan dan perubahan jadwal langsung berlaku, dan Anda perlu mengisi alasan.",
               },
             ].map((faq, idx) => (
               <div
@@ -710,8 +725,8 @@ export default function LandingPage() {
               BENGKEL?
             </h2>
             <p className="text-zinc-300 font-bold max-w-sm text-lg">
-              Digitalisasi bengkel Anda. Dapatkan pelanggan baru dan kelola
-              antrean secara sistematis.
+              Kelola layanan, jadwal, dan booking bengkel melalui satu
+              dashboard.
             </p>
           </div>
           <Link
@@ -751,7 +766,7 @@ export default function LandingPage() {
           </div>
         </div>
         <div className="max-w-7xl mx-auto mt-8 pt-8 border-t border-zinc-200 text-center text-xs font-mono text-zinc-500">
-          &copy; {new Date().getFullYear()} APEX GARAGE. HAK CIPTA DILINDUNGI.
+          &copy; {new Date().getFullYear()} BengkelKu. HAK CIPTA DILINDUNGI.
         </div>
       </footer>
     </div>

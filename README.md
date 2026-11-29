@@ -1,211 +1,156 @@
 # BengkelKu
 
-Sistem booking bengkel berbasis web yang terdiri dari frontend Next.js dan backend Express.js. Project ini dirancang untuk memudahkan pelanggan melakukan reservasi servis kendaraan, sementara mitra bengkel dan admin dapat mengelola jadwal, layanan, serta booking secara terstruktur.
+Aplikasi booking servis kendaraan dengan frontend web, aplikasi mobile Expo, backend REST API, dan database MySQL. Dokumen ini menjelaskan implementasi yang ada saat ini; fitur yang masih direncanakan ditandai terpisah di [PRD.md](./PRD.md).
 
-## Fitur Utama
+## Peta project
 
-- Autentikasi pengguna (login/register)
-- Reservasi service kendaraan
-- Daftar bengkel dan layanan yang tersedia
-- Manajemen jadwal dan booking
-- Dashboard untuk user, admin bengkel, dan superadmin
-- Registrasi mitra bengkel
-- Verifikasi akun dan status booking
-- Laporan dan monitoring operasional bengkel
+| Direktori | Tanggung jawab |
+|---|---|
+| `backend/` | Express API, autentikasi/otorisasi, business logic, koneksi MySQL, migrations, dan seed superadmin. |
+| `bengkel-app/` | Web Next.js App Router. Request web ke `/api/*` diteruskan ke backend melalui Next rewrite. |
+| `bengkel-mobile/` | Aplikasi React Native/Expo. Memanggil backend langsung menggunakan base URL di `config/api.js`. |
+| `docs/` | Arsitektur, API/database, dan workflow untuk developer serta AI coding agent. |
 
-## Tech Stack
+Mulai membaca: [PRD](./PRD.md), [instruksi agent](./AGENTS.md), [arsitektur](./docs/ARCHITECTURE.md), [referensi API](./docs/API_REFERENCE.md), [panduan database](./docs/DATABASE.md), dan [AI coding guide](./docs/AI_CODING_GUIDE.md).
 
-- Frontend: Next.js 16, React 19, Tailwind CSS
-- Backend: Node.js, Express.js
-- Database: MySQL
-- Authentication: JWT + bcrypt
-- UI tambahan: Framer Motion, SweetAlert2, Recharts, Lucide React
+## Teknologi
 
-## Struktur Project
+- **Web:** Next.js 16, React 19, Tailwind CSS.
+- **Mobile:** Expo SDK 54, Expo Router, React Native.
+- **API:** Node.js, Express 5, `mysql2`.
+- **Database:** MySQL.
+- **Auth:** JWT; web menggunakan HttpOnly cookie, mobile menyimpan token melalui storage aplikasi.
+- **Notifikasi:** WhatsApp melalui Fonnte jika `FONNTE_TOKEN` tersedia.
 
-```bash
-website-bengkel/
-├── backend/
-│   ├── src/
-│   ├── package.json
-│   └── .env
-├── bengkel-app/
-│   ├── src/
-│   ├── public/
-│   ├── package.json
-│   ├── next.config.mjs
-│   └── .env.local
-├── README.md
+## Persyaratan lokal
 
-```
+- Node.js LTS yang kompatibel dengan paket project (disarankan Node 20 atau lebih baru).
+- npm.
+- MySQL 8+ atau versi MySQL/MariaDB yang mendukung schema pada file SQL.
+- Git.
+- Untuk mobile: Expo Go atau Android/iOS development environment sesuai target.
 
-## Persyaratan
+## Setup database baru (MySQL Workbench)
 
-Sebelum menjalankan project, pastikan sudah install:
+1. Pastikan MySQL aktif.
+2. Buka `backend/src/database/migrations/full_schema.sql` di MySQL Workbench.
+3. Jalankan seluruh script dengan tombol **Execute**.
+4. Verifikasi schema `bengkel_db` berisi tabel `bengkels`, `users`, `vehicles`, `services`, `bookings`, `schedules`, dan `mitra_requests`.
 
-- Node.js v18+
-- npm
-- MySQL (via Laragon/XAMPP/MAMP/MySQL Server)
-- Git
+File tersebut membuat schema lengkap untuk **database baru yang kosong**, tanpa akun/demo data. Ia tidak menghapus database, tetapi bukan migration dan tidak dimaksudkan dijalankan ulang pada database yang sudah berisi tabel. Lihat [Database guide](./docs/DATABASE.md) untuk instalasi database lama dan backup.
 
-## 1. Setup Database
+### Database yang sudah ada
 
-1. Jalankan MySQL di Laragon/XAMPP.
-2. Buat database baru dengan nama:
+Jangan jalankan full schema di atas pada database produksi/berisi data. Backup terlebih dahulu, lalu periksa skema saat ini dan jalankan migration yang relevan satu per satu:
 
-```sql
-CREATE DATABASE bengkel_db;
-```
+- `2026_11_28_add_schedule_slot_capacity.sql` menambah kapasitas slot booking.
+- `2026_11_28_lock_demo_accounts.sql` menonaktifkan kredensial bersama akun demo lama tanpa menghapus akun atau riwayatnya.
+- `2026_11_29_add_booking_snapshots_and_reasons.sql` menambahkan snapshot harga dan alasan pembatalan/reschedule. Harga booking lama hanya dapat diisi sebagai estimasi dari katalog saat migration dijalankan.
 
-3. Import skema awal tanpa data demo:
+Migration untuk database lama dan full schema untuk instalasi baru adalah dua jalur berbeda.
 
-```bash
-backend/src/database/migrations/full_schema.sql
-```
+## Setup backend
 
-4. Pastikan konfigurasi database di backend sesuai dengan environment lokal Anda.
-   Untuk database yang sudah ada, jalankan migration berikut (keduanya aman
-   dijalankan lebih dari sekali):
-
-```bash
-backend/src/database/migrations/2026_11_28_add_schedule_slot_capacity.sql
-backend/src/database/migrations/2026_11_28_lock_demo_accounts.sql
-```
-
-Migration terakhir mengunci akun demo lama yang masih memakai password
-`Admin123!`. Akun tersebut tidak dihapus agar riwayat booking tetap utuh, dan
-harus diakses ulang lewat alur lupa password/OTP.
-
-## 2. Setup Backend
-
-Masuk ke folder backend lalu install dependency:
-
-```bash
+```powershell
 cd backend
-npm install
+npm ci
 ```
 
-Buat file `.env` di dalam folder `backend` dengan isi berikut:
+Buat `backend/.env` (jangan commit file ini):
 
 ```env
 PORT=4000
-DB_HOST=localhost
+NODE_ENV=development
+CORS_ORIGIN=http://localhost:3000
+DB_HOST=127.0.0.1
 DB_USER=root
 DB_PASSWORD=
 DB_NAME=bengkel_db
-JWT_SECRET=generate_a_long_random_secret
+JWT_SECRET=replace_with_a_long_random_secret
+
+# Diperlukan hanya untuk membuat akun superadmin via seed:
 SUPERADMIN_NAME=Superadmin
 SUPERADMIN_WHATSAPP=628xxxxxxxxxx
-SUPERADMIN_PASSWORD=generate_a_unique_strong_password
+SUPERADMIN_PASSWORD=replace_with_a_unique_strong_password
+
+# Opsional untuk OTP dan notifikasi WhatsApp:
+FONNTE_TOKEN=
 ```
 
-Gunakan secret yang panjang dan unik. Setelah skema database tersedia, buat akun
-superadmin awal dengan:
+`JWT_SECRET` wajib ada sebelum backend start. Password harus memenuhi validasi project (minimal 8 karakter, huruf besar, huruf kecil, angka). Setelah schema tersedia, buat akun superadmin pertama:
 
-```bash
-node src/database/seeds/seedSuperadmin.js
+```powershell
+node -r dotenv/config src/database/seeds/seedSuperadmin.js
+npm start
 ```
 
-Jalankan backend:
+Backend default berjalan di `http://localhost:4000`. `npm run dev` mengandalkan `nodemon`, tetapi package backend saat ini tidak mencantumkannya sebagai dependency; gunakan `npm start` kecuali nodemon sudah disediakan di lingkungan lokal.
 
-```bash
+## Setup web
+
+```powershell
+cd bengkel-app
+npm ci
 npm run dev
 ```
 
-Jika berhasil, server akan berjalan di:
-
-```bash
-http://localhost:4000
-```
-
-## 3. Setup Frontend
-
-Masuk ke folder frontend:
-
-```bash
-cd bengkel-app
-npm install
-```
-
-Jika backend berjalan di alamat selain default, buat `.env.local` di dalam
-folder `bengkel-app`:
+Web tersedia di `http://localhost:3000`. Jika backend bukan di `http://localhost:4000`, buat `bengkel-app/.env.local`:
 
 ```env
 API_BACKEND_URL=http://localhost:4000
 ```
 
-Jalankan frontend:
+Frontend memakai rewrite same-origin untuk request `/api/*`. Jangan menaruh token rahasia di `NEXT_PUBLIC_*`.
 
-```bash
-npm run dev
-```
+Perintah verifikasi:
 
-Akses aplikasi di:
-
-```bash
-http://localhost:3000
-```
-
-## 4. Login & Akses Aplikasi
-
-Setelah server aktif, Anda bisa masuk ke aplikasi melalui halaman login/register. Role yang tersedia meliputi:
-
-- User / pelanggan
-- Admin bengkel
-- Superadmin
-
-## 5. Endpoint API Utama
-
-Backend tersedia di URL:
-
-```bash
-http://localhost:4000/api
-```
-
-Beberapa route utama:
-
-- `/api/auth`
-- `/api/bengkels`
-- `/api/services`
-- `/api/bookings`
-- `/api/vehicles`
-- `/api/users`
-- `/api/register-mitra`
-- `/api/admin-bengkel`
-- `/api/schedules`
-- `/api/profile`
-
-## 6. Perintah Penting
-
-### Backend
-
-```bash
-npm run dev
-npm run start
-```
-
-### Frontend
-
-```bash
-npm run dev
-npm run build
-npm run start
+```powershell
 npm run lint
+npm run build
 ```
 
-## 7. Catatan Pengembangan
+## Setup mobile
 
-- Pastikan `API_BACKEND_URL` sesuai dengan URL backend yang sedang berjalan.
-- Jika terjadi error koneksi database, cek kembali `DB_HOST`, `DB_USER`, `DB_PASSWORD`, dan `DB_NAME`.
-- Untuk development lokal, gunakan MySQL di Laragon agar lebih stabil dan mudah diatur.
+```powershell
+cd bengkel-mobile
+npm ci
+npm start
+```
 
-## 8. Kontribusi
+Mobile membaca base URL dari `bengkel-mobile/config/api.js`. Emulator Android menggunakan `10.0.2.2`; device fisik harus diarahkan ke alamat IP laptop yang bisa dijangkau dari jaringan Wi-Fi yang sama. Jangan commit token atau kredensial ke file konfigurasi.
 
-Project ini akan dikembangkan lebih lanjut dengan menambahkan:
+## Tes
 
-- notifikasi WhatsApp/Fonnte
-- dashboard analytics
-- export laporan PDF
-- mobile friendly optimization
+```powershell
+# Backend
+cd backend
+npm test
 
----
+# Web
+cd ..\bengkel-app
+npm run lint
+npm run build
+```
+
+Tes backend saat ini memakai Node test runner (`node --test`). Belum ada suite otomatis integrasi MySQL/browser; verifikasi manual alur utama tetap diperlukan. Lihat [AI coding guide](./docs/AI_CODING_GUIDE.md) sebelum memulai perubahan.
+
+## Role dan alur produk saat ini
+
+- **Pelanggan:** registrasi + OTP WhatsApp, login, melihat bengkel/layanan, booking, melihat riwayat, dan mengelola profil.
+- **Admin bengkel:** mengelola layanan, jadwal/kapasitas, dan booking yang berada di bengkel sendiri.
+- **Superadmin:** mengelola bengkel, akun admin bengkel, pengajuan mitra, data pelanggan/kendaraan, dan booking global.
+- Booking pelanggan hanya dapat dibatalkan atau dijadwalkan ulang saat status `Menunggu`; alasan wajib dicatat dan perubahan langsung berlaku. Status booking memiliki transisi terbatas. Slot berinterval satu jam, kapasitas default 3 dan dapat dikonfigurasi untuk setiap jadwal hari bengkel.
+
+Endpoint dan batas akses lengkap: [API Reference](./docs/API_REFERENCE.md).
+
+## Keamanan dan batasan operasional
+
+- Jangan commit `.env`, token Fonnte, JWT secret, password, dump database produksi, atau data pribadi.
+- Backend memverifikasi JWT dan role; proxy web bukan pengganti otorisasi API.
+- OTP saat ini disimpan dalam memory proses dan akan hilang saat backend restart; untuk deployment multi-instance dibutuhkan penyimpanan bersama/persisten dan rate limiting terdistribusi.
+- Gunakan HTTPS, secret unik, backup rutin, dan akun DB dengan privilege minimum di luar development lokal.
+- Detail data dan relasi ada di [Database guide](./docs/DATABASE.md).
+
+## Kontribusi
+
+Ikuti [AGENTS.md](./AGENTS.md) dan [AI coding guide](./docs/AI_CODING_GUIDE.md). Perubahan schema harus menjaga konsistensi SQL, controller, UI web/mobile, dokumentasi, dan migration. Jalankan validasi yang relevan dan catat dengan jelas bila MySQL/device/browser belum dapat diuji.

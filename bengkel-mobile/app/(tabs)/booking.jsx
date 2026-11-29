@@ -34,7 +34,7 @@ import BottomNavBar from "../../components/Bottomnavbar";
 import { useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import DateTimePicker from "@react-native-community/datetimepicker";
-import API_URL from "../../config/api";
+import { fetchWithAuth } from "../../lib/api";
 
 const DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
@@ -68,18 +68,6 @@ const WebInput = ({ inputRef, ...props }) =>
 const formatRupiah = (value) => {
   const number = Number(value) || 0;
   return `Rp${number.toLocaleString("id-ID")}`;
-};
-
-// API Helper (sama pola dengan dashboard.jsx)
-const fetchWithAuth = async (url, options = {}) => {
-  const token = await AsyncStorage.getItem("auth_token");
-  const headers = {
-    "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...options.headers,
-  };
-  const response = await fetch(`${API_URL}${url}`, { ...options, headers });
-  return await response.json();
 };
 
 export default function BookingScreen() {

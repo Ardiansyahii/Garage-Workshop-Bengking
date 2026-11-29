@@ -7,6 +7,8 @@ import {
   getTimeInMinutes,
   isBookableDate,
   isBookableDateTime,
+  canTransitionBookingStatus,
+  normalizeBookingReason,
 } from "./bookingRules.js";
 
 const ACTIVE_BOOKING_STATUSES = ["Menunggu", "Diproses"];
@@ -119,7 +121,9 @@ export const getAllBookings = async (req, res, next) => {
       SELECT b.id, b.booking_date, b.booking_time, b.booking_code, b.status, b.created_at,
              u.name as customer_name, u.whatsapp as whatsapp_number,
              v.vehicle_name, v.license_plate,
-             s.service_name, s.price,
+             s.service_name, b.service_price_snapshot AS price,
+             (b.service_price_snapshot_source = 'migration') AS price_is_estimate,
+             b.cancellation_reason, b.latest_reschedule_reason,
              bk.name as bengkel_name
       FROM bookings b
       JOIN users u ON b.user_id = u.id
@@ -258,7 +262,7 @@ export const createBooking = async (req, res, next) => {
     customer = users[0];
 
     const [services] = await connection.query(
-      "SELECT id FROM services WHERE id = ? AND bengkel_id = ?",
+      "SELECT id, price FROM services WHERE id = ? AND bengkel_id = ?",
       [service_id, bengkel_id],
     );
     if (!services.length) {
@@ -323,12 +327,13 @@ export const createBooking = async (req, res, next) => {
     bookingCode = generateBookingCode();
 
     await connection.query(
-      "INSERT INTO bookings (user_id, bengkel_id, vehicle_id, service_id, booking_date, booking_time, booking_code, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'Menunggu')",
+      "INSERT INTO bookings (user_id, bengkel_id, vehicle_id, service_id, service_price_snapshot, service_price_snapshot_source, booking_date, booking_time, booking_code, status) VALUES (?, ?, ?, ?, ?, 'booking', ?, ?, ?, 'Menunggu')",
       [
         userId,
         bengkel_id,
         resolvedVehicleId,
         service_id,
+        services[0].price,
         booking_date,
         slot.bookingTime,
         bookingCode,
@@ -376,12 +381,19 @@ export const createBooking = async (req, res, next) => {
 export const cancelOwnBooking = async (req, res, next) => {
   try {
     const bookingId = req.params.id || req.body.booking_id;
+    const reason = normalizeBookingReason(req.body.reason);
+    if (!reason) {
+      return res.status(400).json({
+        success: false,
+        message: "Alasan pembatalan wajib diisi dan maksimal 500 karakter.",
+      });
+    }
     if (!bookingId) {
       return res.status(400).json({ success: false, message: "ID booking wajib diisi." });
     }
     const [result] = await db.query(
-      "UPDATE bookings SET status = 'Batal' WHERE id = ? AND user_id = ? AND status = 'Menunggu'",
-      [bookingId, req.user.id],
+      "UPDATE bookings SET status = 'Batal', cancellation_reason = ? WHERE id = ? AND user_id = ? AND status = 'Menunggu'",
+      [reason, bookingId, req.user.id],
     );
     if (result.affectedRows === 0) {
       return res.status(409).json({
@@ -405,9 +417,47 @@ export const rescheduleOwnBooking = async (req, res, next) => {
   try {
     await connection.beginTransaction();
     transactionStarted = true;
-    const [bookings] = await connection.query(
-      "SELECT id, bengkel_id, status FROM bookings WHERE id = ? AND user_id = ? FOR UPDATE",
+    const [bookingReferences] = await connection.query(
+      "SELECT id, bengkel_id, status FROM bookings WHERE id = ? AND user_id = ?",
       [bookingId, req.user.id],
+    );
+    const bookingReference = bookingReferences[0];
+    if (!bookingReference || bookingReference.status !== "Menunggu") {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(409).json({
+        success: false,
+        message: "Hanya booking berstatus Menunggu yang dapat diubah jadwalnya.",
+      });
+    }
+
+    const bookingDate = req.body.booking_date || req.body.new_date;
+    const bookingTime = req.body.booking_time || req.body.new_time;
+    const reason = normalizeBookingReason(req.body.reason);
+    if (!reason) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(400).json({
+        success: false,
+        message: "Alasan perubahan jadwal wajib diisi dan maksimal 500 karakter.",
+      });
+    }
+    const slot = await validateAndLockSlot(
+      connection,
+      bookingReference.bengkel_id,
+      bookingDate,
+      bookingTime,
+      bookingReference.id,
+    );
+    if (slot.status) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(slot.status).json({ success: false, message: slot.message });
+    }
+
+    const [bookings] = await connection.query(
+      "SELECT id, status FROM bookings WHERE id = ? AND user_id = ? FOR UPDATE",
+      [bookingReference.id, req.user.id],
     );
     const booking = bookings[0];
     if (!booking || booking.status !== "Menunggu") {
@@ -419,24 +469,9 @@ export const rescheduleOwnBooking = async (req, res, next) => {
       });
     }
 
-    const bookingDate = req.body.booking_date || req.body.new_date;
-    const bookingTime = req.body.booking_time || req.body.new_time;
-    const slot = await validateAndLockSlot(
-      connection,
-      booking.bengkel_id,
-      bookingDate,
-      bookingTime,
-      booking.id,
-    );
-    if (slot.status) {
-      await connection.rollback();
-      transactionStarted = false;
-      return res.status(slot.status).json({ success: false, message: slot.message });
-    }
-
     await connection.query(
-      "UPDATE bookings SET booking_date = ?, booking_time = ? WHERE id = ? AND user_id = ? AND status = 'Menunggu'",
-      [bookingDate, slot.bookingTime, booking.id, req.user.id],
+      "UPDATE bookings SET booking_date = ?, booking_time = ?, latest_reschedule_reason = ? WHERE id = ? AND user_id = ? AND status = 'Menunggu'",
+      [bookingDate, slot.bookingTime, reason, booking.id, req.user.id],
     );
     await connection.commit();
     transactionStarted = false;
@@ -465,6 +500,17 @@ export const updateStatus = async (req, res, next) => {
       });
     }
 
+    let cancellationReason = null;
+    if (status === "Batal") {
+      cancellationReason = normalizeBookingReason(req.body.reason);
+      if (!cancellationReason) {
+        return res.status(400).json({
+          success: false,
+          message: "Alasan pembatalan wajib diisi dan maksimal 500 karakter.",
+        });
+      }
+    }
+
     const branchFilter = req.user.role === "admin_bengkel" ? " AND bengkel_id = ?" : "";
     const selectParams = req.user.role === "admin_bengkel"
       ? [id, req.user.bengkel_id]
@@ -480,24 +526,23 @@ export const updateStatus = async (req, res, next) => {
       });
     }
 
-    const transitions = {
-      Menunggu: ["Diproses", "Batal"],
-      Diproses: ["Selesai", "Batal"],
-      Selesai: [],
-      Batal: [],
-    };
-    if (!transitions[existing[0].status]?.includes(status)) {
+    if (!canTransitionBookingStatus(existing[0].status, status)) {
       return res.status(409).json({
         success: false,
         message: `Status ${existing[0].status} tidak dapat diubah menjadi ${status}.`,
       });
     }
 
+    const cancellationSet = status === "Batal" ? ", cancellation_reason = ?" : "";
+    const updateParams = [status];
+    if (status === "Batal") updateParams.push(cancellationReason);
+    updateParams.push(id, existing[0].status);
+    if (req.user.role === "admin_bengkel") {
+      updateParams.push(req.user.bengkel_id);
+    }
     const [updateResult] = await db.query(
-      `UPDATE bookings SET status = ? WHERE id = ? AND status = ?${branchFilter}`,
-      req.user.role === "admin_bengkel"
-        ? [status, id, existing[0].status, req.user.bengkel_id]
-        : [status, id, existing[0].status],
+      `UPDATE bookings SET status = ?${cancellationSet} WHERE id = ? AND status = ?${branchFilter}`,
+      updateParams,
     );
     if (updateResult.affectedRows === 0) {
       return res.status(409).json({

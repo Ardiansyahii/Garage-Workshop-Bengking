@@ -1,16 +1,20 @@
 -- ==========================================
--- BENGKEL_DB - COMPLETE CLEAN SCHEMA
+-- BENGKELKU - COMPLETE SCHEMA FOR A NEW DATABASE
 -- Jalankan di MySQL Workbench:
 --   1. Buka MySQL Workbench
---   2. Koneksi ke localhost (root)
+--   2. Koneksi ke server MySQL
 --   3. File > Open SQL Script > pilih file ini
---   4. Klik Lightning icon (Execute) atau Ctrl+Shift+Enter
+--   4. Klik Execute (petir)
+-- Script ini membuat schema kosong tanpa akun/demo data. Jangan gunakan
+-- sebagai upgrade untuk database existing; gunakan migration yang sesuai.
 -- ==========================================
 
 -- ==========================================
 -- 0. DATABASE
 -- ==========================================
-CREATE DATABASE IF NOT EXISTS bengkel_db;
+CREATE DATABASE IF NOT EXISTS bengkel_db
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
 USE bengkel_db;
 
 -- ==========================================
@@ -73,10 +77,14 @@ CREATE TABLE bookings (
   bengkel_id INT NOT NULL,
   vehicle_id INT NOT NULL,
   service_id INT NOT NULL,
+  service_price_snapshot VARCHAR(50) NULL,
+  service_price_snapshot_source ENUM('booking', 'migration') NULL,
   booking_date DATE NOT NULL,
   booking_time TIME NOT NULL,
   booking_code VARCHAR(20) NOT NULL,
   status ENUM('Menunggu', 'Diproses', 'Selesai', 'Batal') DEFAULT 'Menunggu',
+  cancellation_reason VARCHAR(500) NULL,
+  latest_reschedule_reason VARCHAR(500) NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_bookings_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT fk_bookings_bengkel FOREIGN KEY (bengkel_id) REFERENCES bengkels(id) ON DELETE CASCADE,

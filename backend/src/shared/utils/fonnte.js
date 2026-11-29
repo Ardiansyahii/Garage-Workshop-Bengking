@@ -5,15 +5,17 @@ const normalizeWhatsAppNumber = (target) => {
 
   const cleaned = target.trim().replace(/\D/g, "");
 
-  if (!cleaned) {
+  if (cleaned.length < 10 || cleaned.length > 15) {
     return null;
   }
 
-  if (cleaned.startsWith("0")) {
-    return `62${cleaned.slice(1)}`;
-  }
+  const normalized = cleaned.startsWith("0")
+    ? `62${cleaned.slice(1)}`
+    : cleaned.startsWith("62")
+      ? cleaned
+      : `62${cleaned}`;
 
-  return cleaned.startsWith("62") ? cleaned : `62${cleaned}`;
+  return normalized.length <= 15 ? normalized : null;
 };
 
 const sendWhatsAppNotification = async (target, message, options = {}) => {

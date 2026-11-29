@@ -8,6 +8,22 @@ const DAY_NAMES = [
   "Sabtu",
 ];
 
+const BOOKING_STATUS_TRANSITIONS = {
+  Menunggu: ["Diproses", "Batal"],
+  Diproses: ["Selesai", "Batal"],
+  Selesai: [],
+  Batal: [],
+};
+
+export const canTransitionBookingStatus = (currentStatus, nextStatus) =>
+  BOOKING_STATUS_TRANSITIONS[currentStatus]?.includes(nextStatus) ?? false;
+
+export const normalizeBookingReason = (reason) => {
+  if (typeof reason !== "string") return null;
+  const normalized = reason.trim();
+  return normalized && normalized.length <= 500 ? normalized : null;
+};
+
 export const getDayName = (date) => {
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     return null;

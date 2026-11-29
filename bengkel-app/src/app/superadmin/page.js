@@ -378,11 +378,42 @@ export default function SuperadminDashboard() {
   }
 
   const handleUpdateStatusBooking = async (id, newStatus) => {
+    let reason;
+    if (newStatus === "Batal") {
+      const result = await Swal.fire({
+        title: "Batalkan booking?",
+        text: "Pembatalan langsung berlaku. Masukkan alasan untuk dicatat.",
+        input: "textarea",
+        inputAttributes: { maxlength: 500 },
+        inputPlaceholder: "Alasan pembatalan",
+        inputValidator: (value) =>
+          value?.trim() ? undefined : "Alasan pembatalan wajib diisi.",
+        showCancelButton: true,
+        confirmButtonText: "Batalkan booking",
+        cancelButtonText: "Kembali",
+        confirmButtonColor: "#dc2626",
+        background: "#09090b",
+        color: "#f4f4f5",
+      });
+      if (!result.isConfirmed) return;
+      reason = result.value.trim();
+    }
+
     const data = await fetchWithAuth(`/api/superadmin-bookings/${id}`, {
       method: "PUT",
-      body: JSON.stringify({ status: newStatus }),
+      body: JSON.stringify({ status: newStatus, reason }),
     });
-    if (data?.success) fetchBookings();
+    if (data?.success) {
+      fetchBookings();
+    } else {
+      Swal.fire({
+        icon: "error",
+        title: "Gagal mengubah status",
+        text: data?.message || "Terjadi kesalahan.",
+        background: "#09090b",
+        color: "#f4f4f5",
+      });
+    }
   };
 
   const handleDeleteBooking = async (id) => {
@@ -526,7 +557,7 @@ export default function SuperadminDashboard() {
                 SUPER<span className="text-red-600">ADMIN</span>
               </h1>
               <p className="text-[10px] text-zinc-500 font-mono mt-1">
-                DASHBOARD GARAGE SYSTEM
+                DASHBOARD BENGKELKU
               </p>
             </div>
           </div>

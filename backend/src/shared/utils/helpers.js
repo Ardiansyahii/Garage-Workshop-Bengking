@@ -18,7 +18,7 @@ const generateOtp = () => {
 
 const generateBookingCode = () => {
   const uuid = uuidv4().replace(/-/g, "").substring(0, 8).toUpperCase();
-  return `APEX-${uuid}`;
+  return `BKL-${uuid}`;
 };
 
 const validatePassword = (password) => {

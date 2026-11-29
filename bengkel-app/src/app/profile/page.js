@@ -331,7 +331,7 @@ export default function ProfilePage() {
             <h2 className="mb-3 break-words text-2xl font-black text-zinc-900">{user?.name || '-'}</h2>
             <span className={cx.badge}>
               <ShieldCheck size={14} />
-              {user?.role ? capitalize(user.role) : '-'} · Apex Garage
+              {user?.role ? capitalize(user.role) : '-'} · BengkelKu
             </span>
             <p className="mt-6 max-w-xs text-sm leading-relaxed text-zinc-500">Profil Anda digunakan untuk mengelola reservasi dan informasi layanan.</p>
             <button onClick={handleLogout} className={`${cx.btn} mt-auto w-full border border-zinc-300 bg-white text-red-600 hover:bg-red-50`}>
@@ -343,7 +343,7 @@ export default function ProfilePage() {
           <section className="flex min-h-[420px] flex-col rounded-3xl border border-zinc-200/80 bg-white/95 p-7 shadow-[0_20px_50px_-24px_rgba(0,0,0,0.2)] backdrop-blur-md md:p-10">
             <div className="mb-8 border-b border-zinc-100 pb-6">
               <h3 className="text-xl font-extrabold">Informasi Akun</h3>
-              <p className="mt-2 text-sm text-zinc-500">Data yang terhubung dengan akun APEX GARAGE Anda.</p>
+              <p className="mt-2 text-sm text-zinc-500">Data yang terhubung dengan akun BengkelKu Anda.</p>
             </div>
             <InfoField label="Nomor WhatsApp" icon={<Phone size={18} />} value={user?.whatsapp || '-'} />
             <InfoField label="Password" icon={<Lock size={18} />} value="••••••••" />
@@ -356,7 +356,7 @@ export default function ProfilePage() {
           </section>
         </div>
 
-        <p className="mt-8 text-center text-[11px] text-zinc-400">© {new Date().getFullYear()} APEX GARAGE. System Access.</p>
+        <p className="mt-8 text-center text-[11px] text-zinc-400">© {new Date().getFullYear()} BengkelKu. System Access.</p>
       </main>
 
       {/* Modal 1: edit profil */}

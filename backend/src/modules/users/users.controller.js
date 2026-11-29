@@ -71,8 +71,9 @@ export const getAllUsers = async (req, res, next) => {
 export const createUser = async (req, res, next) => {
   try {
     const { name, whatsapp, password } = req.body;
+    const normalizedWhatsapp = normalizeWhatsAppNumber(whatsapp);
 
-    if (!name || !whatsapp || !password) {
+    if (!name || !normalizedWhatsapp || !password) {
       return res.status(400).json({
         success: false,
         message: "Nama, WhatsApp, dan Password wajib diisi!",
@@ -88,8 +89,8 @@ export const createUser = async (req, res, next) => {
     }
 
     const [existing] = await db.query(
-      "SELECT id FROM users WHERE whatsapp = ?",
-      [whatsapp],
+      "SELECT id FROM users WHERE whatsapp IN (?, ?)",
+      [whatsapp.trim(), normalizedWhatsapp],
     );
     if (existing.length > 0) {
       return res.status(400).json({
@@ -102,7 +103,7 @@ export const createUser = async (req, res, next) => {
 
     await db.query(
       "INSERT INTO users (name, whatsapp, password, role) VALUES (?, ?, ?, 'pelanggan')",
-      [name, whatsapp, hashedPassword],
+      [name, normalizedWhatsapp, hashedPassword],
     );
 
     return res.status(201).json({
@@ -236,7 +237,7 @@ export const requestProfileUpdateOtp = async (req, res, next) => {
 
     const sendResult = await sendWhatsAppNotification(
       normalizeWhatsAppNumber(users[0].whatsapp),
-      `Kode OTP perubahan profil Apex Garage adalah *${otp}*.\n\nKode ini berlaku selama 5 menit.`,
+      `Kode OTP perubahan profil BengkelKu adalah *${otp}*.\n\nKode ini berlaku selama 5 menit.`,
     );
 
     if (!sendResult?.success) {

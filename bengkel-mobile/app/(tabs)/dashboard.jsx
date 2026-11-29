@@ -33,19 +33,7 @@ import {
   Check,
 } from "lucide-react-native";
 import BottomNavBar from "../../components/Bottomnavbar"; // sesuaikan path relatif ini dengan lokasi folder components kamu
-import API_URL from "../../config/api";
-
-// API Helper pengganti fetchWithAuth
-const fetchWithAuth = async (url, options = {}) => {
-  const token = await AsyncStorage.getItem("auth_token");
-  const headers = {
-    "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...options.headers,
-  };
-  const response = await fetch(`${API_URL}${url}`, { ...options, headers });
-  return await response.json();
-};
+import { fetchWithAuth } from "../../lib/api";
 
 // Helper format harga ke Rupiah
 const formatRupiah = (value) => {

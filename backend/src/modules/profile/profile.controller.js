@@ -1,5 +1,6 @@
 import db from "../../shared/config/db.js";
 import { hashPassword, validatePassword } from "../../shared/utils/helpers.js";
+import { normalizeWhatsAppNumber } from "../../shared/utils/fonnte.js";
 
 // ==========================================
 // 1. GET: Ambil Data Profil
@@ -52,8 +53,9 @@ const updateProfile = async (req, res, next, successMessage) => {
   try {
     const userId = req.user.id;
     const { name, whatsapp, password } = req.body;
+    const normalizedWhatsapp = normalizeWhatsAppNumber(whatsapp);
 
-    if (!name || !whatsapp) {
+    if (!name || !normalizedWhatsapp) {
       return res.status(400).json({
         success: false,
         message: "Nama dan WhatsApp wajib diisi!",
@@ -61,8 +63,8 @@ const updateProfile = async (req, res, next, successMessage) => {
     }
 
     const [existing] = await db.query(
-      "SELECT id FROM users WHERE whatsapp = ? AND id != ?",
-      [whatsapp, userId],
+      "SELECT id FROM users WHERE whatsapp IN (?, ?) AND id != ?",
+      [whatsapp.trim(), normalizedWhatsapp, userId],
     );
     if (existing.length > 0) {
       return res.status(400).json({
@@ -84,12 +86,12 @@ const updateProfile = async (req, res, next, successMessage) => {
 
       await db.query(
         "UPDATE users SET name = ?, whatsapp = ?, password = ? WHERE id = ?",
-        [name, whatsapp, hashedPassword, userId],
+        [name, normalizedWhatsapp, hashedPassword, userId],
       );
     } else {
       await db.query("UPDATE users SET name = ?, whatsapp = ? WHERE id = ?", [
         name,
-        whatsapp,
+        normalizedWhatsapp,
         userId,
       ]);
     }

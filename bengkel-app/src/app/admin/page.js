@@ -307,9 +307,30 @@ export default function AdminBengkelDashboard() {
   }, [searchQuery, user]);
 
   const handleStatusChange = async (id, newStatus) => {
+    let reason;
+    if (newStatus === "Batal") {
+      const result = await Swal.fire({
+        title: "Batalkan booking?",
+        text: "Pembatalan langsung berlaku. Masukkan alasan untuk dicatat.",
+        input: "textarea",
+        inputAttributes: { maxlength: 500 },
+        inputPlaceholder: "Alasan pembatalan",
+        inputValidator: (value) =>
+          value?.trim() ? undefined : "Alasan pembatalan wajib diisi.",
+        showCancelButton: true,
+        confirmButtonText: "Batalkan booking",
+        cancelButtonText: "Kembali",
+        confirmButtonColor: "#dc2626",
+        background: "#09090b",
+        color: "#f4f4f5",
+      });
+      if (!result.isConfirmed) return;
+      reason = result.value.trim();
+    }
+
     const data = await fetchWithAuth(`/api/bookings/${id}/status`, {
       method: "PATCH",
-      body: JSON.stringify({ status: newStatus }),
+      body: JSON.stringify({ status: newStatus, reason }),
     });
     if (data.success) {
       fetchBookings();
@@ -344,7 +365,7 @@ export default function AdminBengkelDashboard() {
 
     // 1. Desain Kop / Judul Dokumen di dalam PDF
     doc.setFontSize(16);
-    doc.setTextColor(220, 38, 38); // Warna merah khas Apex Garage
+    doc.setTextColor(220, 38, 38); // Warna merah khas BengkelKu
     doc.text("LAPORAN ANTREAN & TRANSAKSI BENGKEL", 14, 20);
 
     doc.setFontSize(10);
@@ -650,7 +671,7 @@ export default function AdminBengkelDashboard() {
                 MITRA<span className="text-red-600">BENGKEL</span>
               </h1>
               <p className="text-[10px] text-zinc-500 font-mono mt-1">
-                DASHBOARD GARAGE SYSTEM
+                DASHBOARD BENGKELKU
               </p>
             </div>
           </div>
