@@ -58,15 +58,20 @@ export default function AdminBengkelDashboard() {
     if (!session) {
       // localStorage kosong — coba fetch profile dari API pakai JWT cookie
       fetchWithAuth("/api/profile")
-        .then((data) => {
-          if (data?.success && data.data) {
-            const profile = data.data;
-            if (profile.role === "admin_bengkel" && profile.bengkel_id) {
-              localStorage.setItem("user", JSON.stringify(profile));
-              setUser(profile);
-            } else {
-              router.push("/login");
-            }
+        .then((response) => {
+          if (response === null) return;
+          const admin = response?.data?.admin;
+          const bengkel = response?.data?.bengkel;
+          if (
+            response?.success &&
+            admin?.role === "admin_bengkel" &&
+            bengkel?.id
+          ) {
+            const profile = { ...admin, bengkel_id: bengkel.id };
+            localStorage.setItem("user", JSON.stringify(profile));
+            setUser(profile);
+          } else {
+            router.push("/login");
           }
         })
         .catch(() => {
@@ -434,11 +439,12 @@ export default function AdminBengkelDashboard() {
     if (!user) return;
 
     try {
-      const { data } = await fetchWithAuth("/api/profile");
-      if (data?.success) {
-        setProfileAdmin({ ...data.data.admin, password: "" });
-        if (data.data.bengkel) {
-          setProfileBengkel(data.data.bengkel);
+      const response = await fetchWithAuth("/api/profile");
+      if (response === null) return;
+      if (response?.success && response.data?.admin) {
+        setProfileAdmin({ ...response.data.admin, password: "" });
+        if (response.data.bengkel) {
+          setProfileBengkel(response.data.bengkel);
         }
       }
     } catch (error) {
@@ -458,16 +464,17 @@ export default function AdminBengkelDashboard() {
     e.preventDefault();
 
     try {
-      const { data } = await fetchWithAuth("/api/profile/admin", {
+      const response = await fetchWithAuth("/api/profile/admin", {
         method: "PUT",
         body: JSON.stringify(profileAdmin),
       });
+      if (response === null) return;
 
-      if (data?.success) {
+      if (response?.success) {
         Swal.fire({
           icon: "success",
           title: "Berhasil",
-          text: data.message,
+          text: response.message,
           background: "#09090b",
           color: "#f4f4f5",
           confirmButtonColor: "#dc2626",
@@ -490,16 +497,17 @@ export default function AdminBengkelDashboard() {
     e.preventDefault();
 
     try {
-      const { data } = await fetchWithAuth("/api/profile/bengkel", {
+      const response = await fetchWithAuth("/api/profile/bengkel", {
         method: "PUT",
         body: JSON.stringify(profileBengkel),
       });
+      if (response === null) return;
 
-      if (data?.success) {
+      if (response?.success) {
         Swal.fire({
           icon: "success",
           title: "Berhasil",
-          text: data.message,
+          text: response.message,
           background: "#09090b",
           color: "#f4f4f5",
           confirmButtonColor: "#dc2626",

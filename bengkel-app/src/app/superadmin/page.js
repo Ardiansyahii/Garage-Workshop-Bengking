@@ -87,21 +87,20 @@ export default function SuperadminDashboard() {
     if (!session) {
       // localStorage kosong — coba fetch profile dari API pakai JWT cookie
       fetchWithAuth("/api/profile")
-        .then((data) => {
-          if (data?.success && data.data) {
-            const profile = data.data;
-            if (profile.role === "superadmin") {
-              localStorage.setItem("user", JSON.stringify(profile));
-              setUser(profile);
-              fetchBengkels();
-              fetchCustomers();
-              fetchVehicles();
-              fetchAdminBengkels();
-              fetchBookings();
-              fetchMitraRequests();
-            } else {
-              router.push("/login");
-            }
+        .then((response) => {
+          if (response === null) return;
+          const admin = response?.data?.admin;
+          if (response?.success && admin?.role === "superadmin") {
+            localStorage.setItem("user", JSON.stringify(admin));
+            setUser(admin);
+            fetchBengkels();
+            fetchCustomers();
+            fetchVehicles();
+            fetchAdminBengkels();
+            fetchBookings();
+            fetchMitraRequests();
+          } else {
+            router.push("/login");
           }
         })
         .catch(() => {
