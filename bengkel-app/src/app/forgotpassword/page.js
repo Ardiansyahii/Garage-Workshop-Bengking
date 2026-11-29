@@ -372,7 +372,7 @@ export default function ForgotPasswordPage() {
             <div className="mb-4 flex items-center justify-between gap-2">
               <div className="flex w-fit max-w-full items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-100 px-3.5 py-[7px] text-zinc-900">
                 <ShieldCheck size={14} className="shrink-0" />
-                <span className="min-w-0 truncate text-xs font-semibold">OTP terverifikasi</span>
+                <span className="min-w-0 truncate text-xs font-semibold">OTP terisi</span>
               </div>
               <button
                 type="button"

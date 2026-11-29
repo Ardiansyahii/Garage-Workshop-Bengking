@@ -311,6 +311,7 @@ export default function UserDashboard() {
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
+              aria-pressed={activeTab === tab}
               className={`whitespace-nowrap px-6 py-3 text-xs font-semibold rounded-xl transition-all duration-200 cursor-pointer ${
                 activeTab === tab
                   ? "bg-[#111111] text-white shadow-md shadow-black/20 ring-1 ring-black/10"

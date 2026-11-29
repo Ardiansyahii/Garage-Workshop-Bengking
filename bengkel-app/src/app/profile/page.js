@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import CustomerNavbar from '../../components/CustomerNavbar';
@@ -62,18 +62,34 @@ function InfoField({ label, icon, value }) {
 
 function EyeButton({ visible, onClick }) {
   return (
-    <button type="button" onClick={onClick} aria-label="Tampilkan password" className="text-zinc-500">
+    <button type="button" onClick={onClick} aria-label={visible ? 'Sembunyikan password' : 'Tampilkan password'} className="text-zinc-500">
       {visible ? <EyeOff size={18} /> : <Eye size={18} />}
     </button>
   );
 }
 
 function Modal({ title, onClose, disabled, children }) {
+  const titleId = useId();
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === 'Escape' && !disabled) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [disabled, onClose]);
+
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-5" onClick={() => !disabled && onClose()}>
-      <div className="max-h-[90vh] w-full max-w-[420px] overflow-y-auto rounded-[28px] bg-white p-7" onClick={(e) => e.stopPropagation()}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="max-h-[90vh] w-full max-w-[420px] overflow-y-auto rounded-[28px] bg-white p-7"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-[22px] font-extrabold">{title}</h2>
+          <h2 id={titleId} className="text-[22px] font-extrabold">{title}</h2>
           <button onClick={onClose} disabled={disabled} aria-label="Tutup" className="text-zinc-500">
             <X size={20} />
           </button>

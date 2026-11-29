@@ -551,7 +551,9 @@ export default function BookingPage() {
                     disabled={!formData.booking_date}
                   >
                     <option value="">
-                      {availableSlots.length ? "Pilih slot" : "Tidak ada slot"}
+                      {availableSlots.some((slot) => slot.available > 0)
+                        ? "Pilih slot"
+                        : "Semua slot penuh"}
                     </option>
                     {availableSlots
                       .filter((slot) => slot.available > 0)
