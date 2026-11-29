@@ -159,7 +159,7 @@ export default function SuperadminDashboard() {
       method: "POST",
       body: JSON.stringify(newBengkel),
     });
-    if (data.success) {
+    if (data?.success) {
       Swal.fire({
         icon: "success",
         title: "Berhasil",
@@ -194,7 +194,7 @@ export default function SuperadminDashboard() {
     try {
       const data = await fetchWithAuth(`/api/schedules/${bengkelId}`);
       let htmlContent = '<div style="text-align: left; margin-top: 10px;">';
-      if (!data.success || data.data.length === 0) {
+      if (!data?.success || !data.data?.length) {
         htmlContent +=
           '<p style="text-align: center; color: #71717a; font-size: 14px;">Admin bengkel ini belum mengatur jadwal operasional.</p>';
       } else {
@@ -240,7 +240,7 @@ export default function SuperadminDashboard() {
       method: "POST",
       body: JSON.stringify(newCustomer),
     });
-    if (data.success) {
+    if (data?.success) {
       Swal.fire({
         icon: "success",
         title: "Berhasil",
@@ -308,7 +308,7 @@ export default function SuperadminDashboard() {
       method,
       body: JSON.stringify(formAdmin),
     });
-    if (data.success) {
+    if (data?.success) {
       Swal.fire({
         icon: "success",
         title: "Berhasil",
@@ -462,7 +462,7 @@ export default function SuperadminDashboard() {
       const data = await fetchWithAuth(`/api/register-mitra/approve/${id}`, {
         method: "POST",
       });
-      if (data.success) {
+      if (data?.success) {
         Swal.fire({
           icon: "success",
           title: "Berhasil!",
@@ -502,7 +502,7 @@ export default function SuperadminDashboard() {
       const data = await fetchWithAuth(`/api/register-mitra/reject/${id}`, {
         method: "POST",
       });
-      if (data.success) fetchMitraRequests();
+      if (data?.success) fetchMitraRequests();
     }
   };
 

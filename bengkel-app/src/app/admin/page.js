@@ -269,7 +269,7 @@ export default function AdminBengkelDashboard() {
       method: "POST",
       body: JSON.stringify({ ...newService, bengkel_id: user.bengkel_id }),
     });
-    if (data.success) {
+    if (data?.success) {
       Swal.fire({
         icon: "success",
         title: "Berhasil",
@@ -337,7 +337,7 @@ export default function AdminBengkelDashboard() {
       method: "PATCH",
       body: JSON.stringify({ status: newStatus, reason }),
     });
-    if (data.success) {
+    if (data?.success) {
       fetchBookings();
     } else {
       Swal.fire({
@@ -562,7 +562,7 @@ export default function AdminBengkelDashboard() {
       method,
       body: JSON.stringify({ ...formSchedule, bengkel_id: user.bengkel_id }),
     });
-    if (data.success) {
+    if (data?.success) {
       Swal.fire({
         icon: "success",
         title: "Berhasil",
