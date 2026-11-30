@@ -156,6 +156,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
 
   const [pending, setPending] = useState({ name: false, password: false });
   const [form, setForm] = useState({ name: '', password: '', confirm: '', otp: '' });
@@ -174,6 +175,13 @@ export default function ProfilePage() {
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 2500);
   };
+
+  // Backend membatasi kirim ulang OTP selama 60 detik.
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = setTimeout(() => setResendIn((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
 
   // Load user: localStorage dulu, lalu refresh dari API
   useEffect(() => {
@@ -237,6 +245,7 @@ export default function ProfilePage() {
       setErrors({});
       setEditOpen(false);
       setOtpOpen(true);
+      setResendIn(60);
       showToast('OTP sudah dikirim ke WhatsApp Anda');
     } catch (err) {
       showToast(err.message || 'Terjadi kesalahan, silakan coba lagi', 'error');
@@ -257,6 +266,7 @@ export default function ProfilePage() {
       setResending(true);
       await requestOtp();
       setForm((f) => ({ ...f, otp: '' }));
+      setResendIn(60);
       showToast('OTP baru sudah dikirim');
     } catch (err) {
       showToast(err.message || 'Gagal mengirim ulang OTP', 'error');
@@ -444,9 +454,11 @@ export default function ProfilePage() {
           />
           {errors.otp && <p className="mt-1.5 text-center text-xs text-red-600">{errors.otp}</p>}
 
-          <button onClick={handleResend} disabled={resending || verifying} className="mx-auto mb-2 mt-3.5 flex items-center text-[13px] text-zinc-500">
+          <button onClick={handleResend} disabled={resending || verifying || resendIn > 0} className="mx-auto mb-2 mt-3.5 flex items-center text-[13px] text-zinc-500 disabled:cursor-default">
             {resending ? (
               <span className="h-[18px] w-[18px] animate-spin rounded-full border-2 border-zinc-200 border-t-zinc-900" />
+            ) : resendIn > 0 ? (
+              <>Kirim ulang dalam&nbsp;<b className="text-zinc-900">{resendIn} detik</b></>
             ) : (
               <>Tidak menerima kode?&nbsp;<b className="text-zinc-900 underline">Kirim Ulang</b></>
             )}
