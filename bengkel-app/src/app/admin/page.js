@@ -6,6 +6,7 @@ import Swal from "sweetalert2";
 import { motion, AnimatePresence } from "framer-motion";
 import { fetchWithAuth } from "@/utils/api";
 import { showErrorDialog } from "@/utils/feedback";
+import Button from "@/components/ui/Button";
 import { clearStoredUser } from "@/utils/session";
 import { tooltipColors } from "@/lib/theme";
 import {
@@ -1329,12 +1330,9 @@ export default function AdminBengkelDashboard() {
                           placeholder="Rincian layanan..."
                         ></textarea>
                       </div>
-                      <button
-                        type="submit"
-                        className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-red-900/20 active:scale-[0.98] transition text-sm"
-                      >
+                      <Button type="submit" className="w-full">
                         Simpan Layanan Baru
-                      </button>
+                      </Button>
                     </form>
                   </div>
 
@@ -1520,12 +1518,9 @@ export default function AdminBengkelDashboard() {
                       )}
 
                       <div className="flex gap-3 pt-2">
-                        <button
-                          type="submit"
-                          className="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-4 rounded-xl shadow-lg active:scale-[0.98] transition text-sm"
-                        >
+                        <Button type="submit" className="flex-1">
                           {isEditingSchedule ? "Update" : "Simpan"}
-                        </button>
+                        </Button>
                         {isEditingSchedule && (
                           <button
                             type="button"
@@ -1688,12 +1683,9 @@ export default function AdminBengkelDashboard() {
                       />
                     </div>
 
-                    <button
-                      type="submit"
-                      className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-red-900/20 transition"
-                    >
+                    <Button type="submit" className="w-full">
                       Simpan Profil Admin
-                    </button>
+                    </Button>
                   </form>
                 </div>
               )}
@@ -1769,12 +1761,9 @@ export default function AdminBengkelDashboard() {
                       ></textarea>
                     </div>
 
-                    <button
-                      type="submit"
-                      className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-emerald-900/20 transition"
-                    >
+                    <Button type="submit" variant="success" className="w-full">
                       Simpan Informasi Bengkel
-                    </button>
+                    </Button>
                   </form>
                 </div>
               )}
