@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import Button from "@/components/ui/Button";
+import Spinner from "@/components/ui/Spinner";
 import Swal from "sweetalert2";
 import { motion, AnimatePresence } from "framer-motion";
 import { fetchWithAuth } from "@/utils/api";
@@ -266,7 +268,7 @@ export default function BookingPage() {
   if (isLoading || !user) {
     return (
       <div className="min-h-screen bg-[#F7F7F7] flex flex-col items-center justify-center gap-4 text-[#111111]">
-        <Wrench className="w-8 h-8 text-[#111111] animate-spin" />
+        <Spinner size="lg" className="text-[#111111]" />
         <p className="font-bold text-[#6B7280] text-sm animate-pulse">
           Menyiapkan Ruang Reservasi...
         </p>
@@ -352,12 +354,9 @@ export default function BookingPage() {
               exit={{ opacity: 0, x: 20 }}
               transition={{ duration: 0.3 }}
             >
-              <button
-                onClick={handleBackToBengkels}
-                className="mb-6 flex items-center gap-2 text-xs font-bold text-[#111111] hover:text-[#333333] transition bg-[#111111]/5 px-3 py-1.5 rounded-lg border border-[#E5E5E5]"
-              >
+              <Button variant="ghost" size="sm" onClick={handleBackToBengkels} className="mb-6">
                 <Store className="w-3.5 h-3.5" /> Ganti Bengkel
-              </button>
+              </Button>
 
               <h2 className="text-3xl font-black tracking-tight mb-2 text-[#111111]">
                 {selectedBengkel.name}
@@ -567,7 +566,7 @@ export default function BookingPage() {
               </div>
             </div>
 
-            <button
+            <Button
               type="submit"
               disabled={
                 !selectedBengkel ||
@@ -575,10 +574,11 @@ export default function BookingPage() {
                 !formData.booking_time ||
                 isSubmitting
               }
-              className="w-full bg-[#111111] hover:bg-[#333333] disabled:bg-[#E5E5E5] disabled:text-[#9CA3AF] text-white font-bold py-4 rounded-xl shadow-lg transition mt-6 text-xs flex justify-center items-center gap-2"
+              loading={isSubmitting}
+              className="w-full mt-6"
             >
               <CheckCircle2 className="w-4 h-4" /> Konfirmasi Reservasi
-            </button>
+            </Button>
           </form>
         </div>
       </section>
