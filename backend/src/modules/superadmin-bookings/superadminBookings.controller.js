@@ -1,5 +1,10 @@
 import db from "../../shared/config/db.js";
 import { updateStatus } from "../bookings/bookings.controller.js";
+import {
+  ACTIVE_BOOKING_FILTER,
+  ACTIVE_BOOKING_FILTER_ALIASED,
+  buildArchiveBookingSql,
+} from "../bookings/bookingQueryFragments.js";
 
 // ==========================================
 // 1. GET: Ambil Semua Data Booking (Superadmin) dengan Pagination
@@ -16,7 +21,7 @@ export const getAllSuperadminBookings = async (req, res, next) => {
       FROM bookings bk
       LEFT JOIN users u ON bk.user_id = u.id
       LEFT JOIN bengkels b ON bk.bengkel_id = b.id
-      WHERE 1=1
+      WHERE 1=1 AND ${ACTIVE_BOOKING_FILTER_ALIASED("bk")}
     `;
     let query = `
       SELECT bk.id, bk.booking_date, bk.booking_time, bk.booking_code, bk.status,
@@ -25,7 +30,7 @@ export const getAllSuperadminBookings = async (req, res, next) => {
       FROM bookings bk
       LEFT JOIN users u ON bk.user_id = u.id
       LEFT JOIN bengkels b ON bk.bengkel_id = b.id
-      WHERE 1=1
+      WHERE 1=1 AND ${ACTIVE_BOOKING_FILTER_ALIASED("bk")}
     `;
     let params = [];
     let countParams = [];
@@ -73,14 +78,14 @@ export const updateSuperadminBookingStatus = async (req, res, next) => {
 };
 
 // ==========================================
-// 3. DELETE: Hapus Booking (Superadmin)
+// 3. DELETE: Arsipkan Booking (Superadmin)
 // ==========================================
 export const deleteSuperadminBooking = async (req, res, next) => {
   try {
     const { id } = req.params;
 
     const [existing] = await db.query(
-      "SELECT id FROM bookings WHERE id = ?",
+      `SELECT id FROM bookings WHERE id = ? AND ${ACTIVE_BOOKING_FILTER}`,
       [id],
     );
     if (existing.length === 0) {
@@ -90,11 +95,11 @@ export const deleteSuperadminBooking = async (req, res, next) => {
       });
     }
 
-    await db.query("DELETE FROM bookings WHERE id = ?", [id]);
+    await db.query(buildArchiveBookingSql(), [id]);
 
     return res
       .status(200)
-      .json({ success: true, message: "Data pesanan berhasil dihapus!" });
+      .json({ success: true, message: "Data pesanan berhasil diarsipkan!" });
   } catch (error) {
     next(error);
   }

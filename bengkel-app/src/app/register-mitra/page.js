@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
+import { validatePasswordPolicy } from "@/utils/validation";
 import { motion, AnimatePresence } from "framer-motion";
 import Lenis from "@studio-freight/lenis";
 import gsap from "gsap";
@@ -71,6 +73,7 @@ const benefits = [
 ];
 
 export default function RegisterMitra() {
+  const router = useRouter();
   const [formData, setFormData] = useState({
     bengkel_name: "",
     phone: "",
@@ -159,6 +162,18 @@ export default function RegisterMitra() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const policyError = validatePasswordPolicy(formData.password);
+    if (policyError) {
+      Swal.fire({
+        icon: "warning",
+        title: "Password belum memenuhi syarat",
+        text: policyError,
+        background: "#ffffff",
+        color: "#171717",
+        confirmButtonColor: "#171717",
+      });
+      return;
+    }
     setIsLoading(true);
 
     try {
@@ -179,7 +194,7 @@ export default function RegisterMitra() {
           color: "#171717",
           confirmButtonColor: "#171717",
         }).then(() => {
-          window.location.href = "/";
+          router.push("/");
         });
       } else {
         Swal.fire({
@@ -248,10 +263,13 @@ export default function RegisterMitra() {
         <div className="relative bg-zinc-900 border border-zinc-800 rounded-3xl overflow-hidden min-h-[520px] flex items-center shadow-2xl">
           {/* Parallax Image & Gradient Overlays */}
           <div className="absolute inset-0 z-0 overflow-hidden">
+            {/* GSAP memparalaks elemen <img> langsung; next/image tidak dipakai di sini. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               ref={heroImageRef}
               src="/banner-bg.png"
-              alt="Latar bengkel"
+              alt=""
+              aria-hidden="true"
               className="w-full h-[125%] object-cover filter grayscale brightness-[0.35] contrast-125"
             />
             <div className="absolute inset-0 bg-gradient-to-r from-[#171717] via-[#171717]/80 to-transparent" />
@@ -493,11 +511,11 @@ export default function RegisterMitra() {
                     type="password"
                     name="password"
                     required
-                    minLength="6"
+                    minLength={8}
                     value={formData.password}
                     onChange={handleChange}
                     className="w-full bg-white border border-zinc-200 p-3.5 pl-10 rounded-xl text-sm text-zinc-900 placeholder-zinc-400 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900/20 transition"
-                    placeholder="Minimal 6 karakter"
+                    placeholder="Min. 8 karakter (A, a, 1)"
                   />
                 </div>
               </div>

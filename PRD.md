@@ -40,7 +40,7 @@ Sumber otorisasi yang authoritative adalah backend JWT middleware dan pemeriksaa
 - Reset password dengan OTP, update profil pelanggan via OTP, serta logout web dengan menghapus cookie.
 - Pembuatan superadmin pertama melalui seed yang mengambil nilai dari environment.
 
-**Batasan yang diketahui:** penyimpanan OTP masih berupa `Map` di memory server. Restart menghapus OTP yang sedang berlaku dan beberapa instance backend tidak berbagi status. Jangan menganggap desain ini siap deployment horizontal.
+**Catatan implementasi:** OTP disimpan di database bersama (`otp_codes`) sehingga tetap ada setelah restart dan dapat dipakai beberapa instance backend. Kode OTP di-hash, berlaku 5 menit, dibatasi 5 percobaan dengan lockout 15 menit, dan pengiriman ulang dibatasi cooldown 60 detik. Lockout juga menolak permintaan kode baru, dan password baru pada payload perubahan profil disimpan sebagai hash bcrypt, bukan plaintext.
 
 ### Booking
 
@@ -58,6 +58,7 @@ Sumber otorisasi yang authoritative adalah backend JWT middleware dan pemeriksaa
 - Admin bengkel mengelola layanan, jadwal, kapasitas slot, dan booking bengkelnya.
 - Superadmin memproses permintaan mitra dan mengelola data global.
 - Penghapusan entity yang mempunyai riwayat booking ditolak agar relasi/riwayat tetap utuh.
+- Booking tidak dihapus permanen; endpoint DELETE mengarsipkan booking melalui `deleted_at` dan daftar aktif menyembunyikan arsip.
 - Fonnte dipakai untuk OTP/notifikasi jika token tersedia; integrasi provider eksternal perlu diuji dengan kredensial dan lingkungan yang sesuai.
 
 ### Kanal aplikasi
@@ -79,6 +80,7 @@ Sumber otorisasi yang authoritative adalah backend JWT middleware dan pemeriksaa
 8. Pelanggan hanya dapat membaca, membatalkan, atau menjadwalkan ulang booking miliknya.
 9. Password tidak boleh dikirim dalam response atau disimpan plaintext.
 10. Schema instalasi baru tidak menanam akun bersama/demo dengan password publik.
+11. Riwayat booking bersifat permanen secara logis: penghapusan oleh admin/superadmin adalah soft-delete dan arsip tidak dihitung dalam kapasitas slot.
 
 ## 6. Non-goals / belum dijanjikan
 

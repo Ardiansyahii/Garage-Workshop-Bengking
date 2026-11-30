@@ -1,8 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import CustomerNavbar from '../../components/CustomerNavbar';
+import { fetchWithAuth } from '@/utils/api';
+import { validatePasswordPolicy } from '@/utils/validation';
+import { clearStoredUser, readStoredUser, storeUser } from '@/utils/session';
 import { LogOut, User, Phone, Lock, Edit3, X, Eye, EyeOff, Check, ShieldCheck } from 'lucide-react';
 
 const API_BASE_URL = '/api';
@@ -58,18 +62,34 @@ function InfoField({ label, icon, value }) {
 
 function EyeButton({ visible, onClick }) {
   return (
-    <button type="button" onClick={onClick} aria-label="Tampilkan password" className="text-zinc-500">
+    <button type="button" onClick={onClick} aria-label={visible ? 'Sembunyikan password' : 'Tampilkan password'} className="text-zinc-500">
       {visible ? <EyeOff size={18} /> : <Eye size={18} />}
     </button>
   );
 }
 
 function Modal({ title, onClose, disabled, children }) {
+  const titleId = useId();
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === 'Escape' && !disabled) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [disabled, onClose]);
+
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-5" onClick={() => !disabled && onClose()}>
-      <div className="max-h-[90vh] w-full max-w-[420px] overflow-y-auto rounded-[28px] bg-white p-7" onClick={(e) => e.stopPropagation()}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="max-h-[90vh] w-full max-w-[420px] overflow-y-auto rounded-[28px] bg-white p-7"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-[22px] font-extrabold">{title}</h2>
+          <h2 id={titleId} className="text-[22px] font-extrabold">{title}</h2>
           <button onClick={onClose} disabled={disabled} aria-label="Tutup" className="text-zinc-500">
             <X size={20} />
           </button>
@@ -136,6 +156,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
 
   const [pending, setPending] = useState({ name: false, password: false });
   const [form, setForm] = useState({ name: '', password: '', confirm: '', otp: '' });
@@ -145,6 +166,7 @@ export default function ProfilePage() {
 
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
+  const verifyingRef = useRef(false);
 
   const setField = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
@@ -154,20 +176,24 @@ export default function ProfilePage() {
     toastTimer.current = setTimeout(() => setToast(null), 2500);
   };
 
+  // Backend membatasi kirim ulang OTP selama 60 detik.
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = setTimeout(() => setResendIn((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
+
   // Load user: localStorage dulu, lalu refresh dari API
   useEffect(() => {
     (async () => {
       try {
-        const stored = localStorage.getItem('user');
-        if (stored) setUser(JSON.parse(stored));
+        const stored = readStoredUser();
+        if (stored) setUser(stored);
 
-        const res = await fetch(`${API_BASE_URL}/users/profile`, {
-          credentials: 'same-origin',
-        });
-        const data = await res.json();
-        if (res.ok && data?.success && data?.user) {
+        const data = await fetchWithAuth(`${API_BASE_URL}/users/profile`);
+        if (data?.success && data?.user) {
           setUser(data.user);
-          localStorage.setItem('user', JSON.stringify(data.user));
+          storeUser(data.user);
         }
       } catch (err) {
         console.warn('Gagal memuat profile dari API, menggunakan data lokal:', err);
@@ -189,7 +215,8 @@ export default function ProfilePage() {
     if (!form.name.trim()) e.name = 'Username wajib diisi';
     if (form.name.trim() === user?.name && !form.password) e.name = 'Masukkan username atau password baru';
     if (form.password) {
-      if (form.password.length < 8) e.password = 'Password minimal 8 karakter';
+      const policyError = validatePasswordPolicy(form.password);
+      if (policyError) e.password = policyError;
       if (form.password !== form.confirm) e.confirm = 'Konfirmasi password tidak sama';
     }
     setErrors(e);
@@ -197,17 +224,15 @@ export default function ProfilePage() {
   };
 
   const requestOtp = async () => {
-    const res = await fetch(`${API_BASE_URL}/users/profile/request-update-otp`, {
+    const data = await fetchWithAuth(`${API_BASE_URL}/users/profile/request-update-otp`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'same-origin',
       body: JSON.stringify({
         name: form.name.trim() !== user?.name ? form.name.trim() : undefined,
         password: form.password || undefined,
       }),
     });
-    const data = await res.json();
-    if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal mengirim OTP');
+    if (data === null) return;
+    if (!data?.success) throw new Error(data?.message || 'Gagal mengirim OTP');
   };
 
   const handleSubmitEdit = async () => {
@@ -220,6 +245,7 @@ export default function ProfilePage() {
       setErrors({});
       setEditOpen(false);
       setOtpOpen(true);
+      setResendIn(60);
       showToast('OTP sudah dikirim ke WhatsApp Anda');
     } catch (err) {
       showToast(err.message || 'Terjadi kesalahan, silakan coba lagi', 'error');
@@ -240,6 +266,7 @@ export default function ProfilePage() {
       setResending(true);
       await requestOtp();
       setForm((f) => ({ ...f, otp: '' }));
+      setResendIn(60);
       showToast('OTP baru sudah dikirim');
     } catch (err) {
       showToast(err.message || 'Gagal mengirim ulang OTP', 'error');
@@ -249,30 +276,31 @@ export default function ProfilePage() {
   };
 
   const handleVerify = async (otpValue = form.otp) => {
+    if (verifyingRef.current) return;
     const otp = otpValue.trim();
     if (!/^[0-9]{6}$/.test(otp)) {
       setErrors({ otp: 'OTP harus terdiri dari 6 angka' });
       return;
     }
+    verifyingRef.current = true;
     try {
       setVerifying(true);
-      const res = await fetch(`${API_BASE_URL}/users/profile`, {
+      const data = await fetchWithAuth(`${API_BASE_URL}/users/profile`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
         body: JSON.stringify({ otp }),
       });
-      const data = await res.json();
-      if (!res.ok || !data?.success) throw new Error(data?.message || 'Kode OTP tidak valid');
+      if (data === null) return;
+      if (!data?.success) throw new Error(data?.message || 'Kode OTP tidak valid');
 
       setUser(data.user);
-      localStorage.setItem('user', JSON.stringify(data.user));
+      storeUser(data.user);
       closeOtp();
       showToast('Profile berhasil diperbarui');
     } catch (err) {
       setErrors({ otp: err.message || 'Kode OTP tidak valid' });
       showToast(err.message || 'Terjadi kesalahan, silakan coba lagi', 'error');
     } finally {
+      verifyingRef.current = false;
       setVerifying(false);
     }
   };
@@ -286,9 +314,8 @@ export default function ProfilePage() {
         credentials: 'same-origin',
       });
       if (!response.ok) throw new Error('Server gagal mengakhiri sesi.');
-      ['token', 'auth_token', 'user', 'user_session'].forEach((key) =>
-        localStorage.removeItem(key),
-      );
+      clearStoredUser();
+      ['token', 'auth_token'].forEach((key) => localStorage.removeItem(key));
       router.replace('/');
     } catch (error) {
       showToast(error.message || 'Gagal keluar. Silakan coba lagi.', 'error');
@@ -311,7 +338,7 @@ export default function ProfilePage() {
       <CustomerNavbar user={user} activePage="profile" />
 
       <div className="pointer-events-none fixed inset-0 z-0">
-        <img src="/workshop-bg.png" alt="" aria-hidden="true" className="h-full w-full object-cover object-center grayscale brightness-[0.7] contrast-[0.95] saturate-0" />
+        <Image src="/workshop-bg.png" alt="" aria-hidden="true" fill sizes="100vw" className="object-cover object-center grayscale brightness-[0.7] contrast-[0.95] saturate-0" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#F7F7F7]/90 via-[#F7F7F7]/85 to-[#F7F7F7]/95 backdrop-blur-[6px]" />
       </div>
 
@@ -427,9 +454,11 @@ export default function ProfilePage() {
           />
           {errors.otp && <p className="mt-1.5 text-center text-xs text-red-600">{errors.otp}</p>}
 
-          <button onClick={handleResend} disabled={resending || verifying} className="mx-auto mb-2 mt-3.5 flex items-center text-[13px] text-zinc-500">
+          <button onClick={handleResend} disabled={resending || verifying || resendIn > 0} className="mx-auto mb-2 mt-3.5 flex items-center text-[13px] text-zinc-500 disabled:cursor-default">
             {resending ? (
               <span className="h-[18px] w-[18px] animate-spin rounded-full border-2 border-zinc-200 border-t-zinc-900" />
+            ) : resendIn > 0 ? (
+              <>Kirim ulang dalam&nbsp;<b className="text-zinc-900">{resendIn} detik</b></>
             ) : (
               <>Tidak menerima kode?&nbsp;<b className="text-zinc-900 underline">Kirim Ulang</b></>
             )}

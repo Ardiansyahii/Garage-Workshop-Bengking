@@ -15,7 +15,7 @@ Base URL lokal API: `http://localhost:4000/api`. Untuk web, gunakan path `/api/.
 | POST | `/auth/reset-password` | Publik | Reset password dengan OTP. |
 | POST | `/auth/logout` | Publik | Menghapus cookie sesi web. |
 
-OTP enam digit saat ini memiliki masa berlaku lima menit dan disimpan dalam memory server.
+OTP enam digit berlaku lima menit dan disimpan persistently di database (`otp_codes`) dalam bentuk hash. Percobaan salah dibatasi lima kali dengan lockout 15 menit; lockout juga menolak permintaan kode baru. Permintaan kode baru memiliki cooldown 60 detik dan dapat merespons `429`. Payload perubahan profil disimpan sebagai hash password (bcrypt), bukan plaintext.
 
 ## Bengkel dan layanan
 
@@ -38,7 +38,7 @@ OTP enam digit saat ini memiliki masa berlaku lima menit dan disimpan dalam memo
 | PATCH | `/bookings/:id/cancel` | Pemilik booking, pelanggan | Membatalkan booking saat status `Menunggu`; wajib mengirim `reason` string (maks. 500 karakter). Efektif langsung. |
 | PATCH | `/bookings/:id/reschedule` | Pemilik booking, pelanggan | Reschedule saat status `Menunggu`; wajib mengirim tanggal/jam baru dan `reason` string (maks. 500 karakter). Efektif langsung. |
 | PATCH | `/bookings/:id/status` | Admin bengkel / superadmin | Mengubah status sesuai transition dan scope; status `Batal` wajib disertai `reason` (maks. 500 karakter). |
-| DELETE | `/bookings/:id` | Admin bengkel / superadmin | Menghapus booking sesuai scope. |
+| DELETE | `/bookings/:id` | Admin bengkel / superadmin | Mengarsipkan booking sesuai scope (soft-delete); riwayat tetap tersimpan. |
 | PATCH | `/booking/cancel` | Pelanggan | Alias kompatibilitas mobile lama; booking id pada body. |
 | PATCH | `/booking/reschedule` | Pelanggan | Alias kompatibilitas mobile lama; booking id dan tanggal/jam baru pada body. |
 | GET | `/schedules/:bengkel_id` | Login | Membaca jadwal; admin hanya dapat membaca bengkel sendiri. |
@@ -46,7 +46,7 @@ OTP enam digit saat ini memiliki masa berlaku lima menit dan disimpan dalam memo
 | PUT | `/schedules/:id` | Admin bengkel / superadmin | Mengubah jadwal, jam, hari, kapasitas (1–100). |
 | DELETE | `/schedules/:id` | Admin bengkel / superadmin | Menghapus jadwal dengan scope role. |
 
-Slot satu jam yang ditawarkan harus selesai sebelum/tepat jam tutup. Kapasitas default 3. Status `Menunggu` dan `Diproses` memakai kapasitas aktif.
+Slot satu jam yang ditawarkan harus selesai sebelum/tepat jam tutup. Kapasitas default 3. Status `Menunggu` dan `Diproses` memakai kapasitas aktif. Booking yang diarsipkan (`deleted_at` terisi) tidak dihitung dalam kapasitas dan tidak muncul pada daftar; endpoint DELETE mengarsipkan, bukan menghapus baris.
 
 Response daftar booking menyertakan `service_price_snapshot` melalui field `price`, `price_is_estimate`, `cancellation_reason`, dan `latest_reschedule_reason`. Data lama yang harga historisnya tidak tersedia ditandai sebagai estimasi setelah migration.
 
@@ -75,7 +75,7 @@ Response daftar booking menyertakan `service_price_snapshot` melalui field `pric
 | GET/POST | `/admin-bengkel` | Superadmin | Daftar dan membuat akun admin bengkel. |
 | PUT/DELETE | `/admin-bengkel/:id` | Superadmin | Mengubah/menghapus akun admin bengkel. |
 | GET | `/superadmin-bookings` | Superadmin | Daftar booking global. |
-| PUT/DELETE | `/superadmin-bookings/:id` | Superadmin | Update status atau menghapus booking global melalui modul khusus. |
+| PUT/DELETE | `/superadmin-bookings/:id` | Superadmin | Update status atau mengarsipkan booking global melalui modul khusus. |
 | POST | `/register-mitra` | Publik | Mengajukan pendaftaran mitra. |
 | GET | `/register-mitra/requests` | Superadmin | Melihat permintaan mitra. |
 | POST | `/register-mitra/approve/:id` | Superadmin | Menyetujui permintaan mitra. |
@@ -87,5 +87,5 @@ Response daftar booking menyertakan `service_price_snapshot` melalui field `pric
 - Untuk browser, kirim cookie same-origin; jangan tambahkan JWT ke localStorage.
 - Untuk mobile, kirim `Authorization: Bearer <token>` melalui helper `bengkel-mobile/lib/api.js`.
 - API umumnya mengembalikan `{ success, message, data }`; bentuk khusus seperti `user`, `pagination`, atau `booking_code` mengikuti endpoint.
-- HTTP 401 berarti autentikasi hilang/tidak valid; 403 berarti akses tidak diizinkan. Jangan mengubah 403 menjadi logout global.
+- HTTP 401 berarti autentikasi hilang, tidak valid, atau expired; client sebaiknya membersihkan sesi dan mengarahkan ke login. HTTP 403 berarti token valid tetapi role/scope tidak diizinkan; jangan dijadikan logout global.
 - Controller + route adalah sumber kebenaran untuk field wajib, validasi dan error code. Bila mengubah kontrak, update kedua client dan dokumen ini.

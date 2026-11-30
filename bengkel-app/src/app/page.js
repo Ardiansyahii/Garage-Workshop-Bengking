@@ -2,8 +2,10 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import { motion, AnimatePresence } from "framer-motion";
+import { readStoredUser } from "@/utils/session";
 import {
   Wrench,
   ArrowRight,
@@ -43,6 +45,7 @@ const staggerChildren = {
 };
 
 export default function LandingPage() {
+  const router = useRouter();
   const [isLoading, setIsLoading] = useState(true);
   const [openFaq, setOpenFaq] = useState(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -136,12 +139,11 @@ export default function LandingPage() {
 
   const handleCtaClick = (e) => {
     e.preventDefault();
-    const session = localStorage.getItem("user_session");
+    const session = readStoredUser();
     if (session) {
-      const parsed = JSON.parse(session);
-      if (parsed.role === "superadmin") window.location.href = "/superadmin";
-      else if (parsed.role === "admin_bengkel") window.location.href = "/admin";
-      else window.location.href = "/dashboard";
+      if (session.role === "superadmin") router.push("/superadmin");
+      else if (session.role === "admin_bengkel") router.push("/admin");
+      else router.push("/booking");
     } else {
       Swal.fire({
         icon: "warning",
@@ -152,7 +154,7 @@ export default function LandingPage() {
         background: "#ffffff",
         color: "#171717",
       }).then((result) => {
-        if (result.isConfirmed) window.location.href = "/login";
+        if (result.isConfirmed) router.push("/login");
       });
     }
   };

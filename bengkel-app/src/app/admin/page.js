@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import { motion, AnimatePresence } from "framer-motion";
 import { fetchWithAuth } from "@/utils/api";
+import { showErrorDialog } from "@/utils/feedback";
+import { clearStoredUser } from "@/utils/session";
 import { tooltipColors } from "@/lib/theme";
 import {
   Wrench,
@@ -58,19 +60,24 @@ export default function AdminBengkelDashboard() {
     if (!session) {
       // localStorage kosong — coba fetch profile dari API pakai JWT cookie
       fetchWithAuth("/api/profile")
-        .then((data) => {
-          if (data?.success && data.data) {
-            const profile = data.data;
-            if (profile.role === "admin_bengkel" && profile.bengkel_id) {
-              localStorage.setItem("user", JSON.stringify(profile));
-              setUser(profile);
-            } else {
-              router.push("/login");
-            }
+        .then((response) => {
+          if (response === null) return;
+          const admin = response?.data?.admin;
+          const bengkel = response?.data?.bengkel;
+          if (
+            response?.success &&
+            admin?.role === "admin_bengkel" &&
+            bengkel?.id
+          ) {
+            const profile = { ...admin, bengkel_id: bengkel.id };
+            localStorage.setItem("user", JSON.stringify(profile));
+            setUser(profile);
+          } else {
+            router.push("/login");
           }
         })
-        .catch(() => {
-          // fetchWithAuth handle redirect ke /login jika 401
+        .catch((error) => {
+          showErrorDialog(error.message || "Gagal memuat profil admin.");
         })
         .finally(() => {
           setHasMounted(true);
@@ -236,7 +243,7 @@ export default function AdminBengkelDashboard() {
         credentials: "same-origin",
       });
       if (!response.ok) throw new Error("Server gagal mengakhiri sesi.");
-      localStorage.removeItem("user");
+      clearStoredUser();
       window.location.replace("/login");
     } catch (error) {
       Swal.fire({
@@ -260,11 +267,16 @@ export default function AdminBengkelDashboard() {
 
   const handleAddService = async (e) => {
     e.preventDefault();
-    const data = await fetchWithAuth(`/api/services`, {
-      method: "POST",
-      body: JSON.stringify({ ...newService, bengkel_id: user.bengkel_id }),
-    });
-    if (data.success) {
+    try {
+      const data = await fetchWithAuth(`/api/services`, {
+        method: "POST",
+        body: JSON.stringify({ ...newService, bengkel_id: user.bengkel_id }),
+      });
+      if (data === null) return;
+      if (!data?.success) {
+        showErrorDialog(data?.message || "Gagal menambah layanan.");
+        return;
+      }
       Swal.fire({
         icon: "success",
         title: "Berhasil",
@@ -275,6 +287,8 @@ export default function AdminBengkelDashboard() {
       });
       setNewService({ service_name: "", price: "", description: "" });
       fetchServices();
+    } catch (error) {
+      showErrorDialog(error.message);
     }
   };
 
@@ -288,10 +302,16 @@ export default function AdminBengkelDashboard() {
       color: "#f4f4f5",
     });
     if (confirm.isConfirmed) {
-      const data = await fetchWithAuth(`/api/services/${id}`, {
-        method: "DELETE",
-      });
-      if (data?.success) fetchServices();
+      try {
+        const data = await fetchWithAuth(`/api/services/${id}`, {
+          method: "DELETE",
+        });
+        if (data === null) return;
+        if (data?.success) fetchServices();
+        else showErrorDialog(data?.message || "Gagal menghapus layanan.");
+      } catch (error) {
+        showErrorDialog(error.message);
+      }
     }
   };
 
@@ -328,21 +348,20 @@ export default function AdminBengkelDashboard() {
       reason = result.value.trim();
     }
 
-    const data = await fetchWithAuth(`/api/bookings/${id}/status`, {
-      method: "PATCH",
-      body: JSON.stringify({ status: newStatus, reason }),
-    });
-    if (data.success) {
-      fetchBookings();
-    } else {
-      Swal.fire({
-        icon: "error",
-        title: "Gagal",
-        text: data.message,
-        background: "#09090b",
-        color: "#f4f4f5",
-        confirmButtonColor: "#dc2626",
+    try {
+      const data = await fetchWithAuth(`/api/bookings/${id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: newStatus, reason }),
       });
+      if (data?.success) {
+        fetchBookings();
+      } else {
+        showErrorDialog(data?.message || "Status booking tidak dapat diubah.");
+        fetchBookings();
+      }
+    } catch (error) {
+      showErrorDialog(error.message);
+      fetchBookings();
     }
   };
 
@@ -434,11 +453,12 @@ export default function AdminBengkelDashboard() {
     if (!user) return;
 
     try {
-      const { data } = await fetchWithAuth("/api/profile");
-      if (data?.success) {
-        setProfileAdmin({ ...data.data.admin, password: "" });
-        if (data.data.bengkel) {
-          setProfileBengkel(data.data.bengkel);
+      const response = await fetchWithAuth("/api/profile");
+      if (response === null) return;
+      if (response?.success && response.data?.admin) {
+        setProfileAdmin({ ...response.data.admin, password: "" });
+        if (response.data.bengkel) {
+          setProfileBengkel(response.data.bengkel);
         }
       }
     } catch (error) {
@@ -458,16 +478,17 @@ export default function AdminBengkelDashboard() {
     e.preventDefault();
 
     try {
-      const { data } = await fetchWithAuth("/api/profile/admin", {
+      const response = await fetchWithAuth("/api/profile/admin", {
         method: "PUT",
         body: JSON.stringify(profileAdmin),
       });
+      if (response === null) return;
 
-      if (data?.success) {
+      if (response?.success) {
         Swal.fire({
           icon: "success",
           title: "Berhasil",
-          text: data.message,
+          text: response.message,
           background: "#09090b",
           color: "#f4f4f5",
           confirmButtonColor: "#dc2626",
@@ -490,16 +511,17 @@ export default function AdminBengkelDashboard() {
     e.preventDefault();
 
     try {
-      const { data } = await fetchWithAuth("/api/profile/bengkel", {
+      const response = await fetchWithAuth("/api/profile/bengkel", {
         method: "PUT",
         body: JSON.stringify(profileBengkel),
       });
+      if (response === null) return;
 
-      if (data?.success) {
+      if (response?.success) {
         Swal.fire({
           icon: "success",
           title: "Berhasil",
-          text: data.message,
+          text: response.message,
           background: "#09090b",
           color: "#f4f4f5",
           confirmButtonColor: "#dc2626",
@@ -550,11 +572,16 @@ export default function AdminBengkelDashboard() {
       ? `/api/schedules/${formSchedule.id}`
       : `/api/schedules`;
     const method = isEditingSchedule ? "PUT" : "POST";
-    const data = await fetchWithAuth(url, {
-      method,
-      body: JSON.stringify({ ...formSchedule, bengkel_id: user.bengkel_id }),
-    });
-    if (data.success) {
+    try {
+      const data = await fetchWithAuth(url, {
+        method,
+        body: JSON.stringify({ ...formSchedule, bengkel_id: user.bengkel_id }),
+      });
+      if (data === null) return;
+      if (!data?.success) {
+        showErrorDialog(data?.message || "Gagal menyimpan jadwal.");
+        return;
+      }
       Swal.fire({
         icon: "success",
         title: "Berhasil",
@@ -565,15 +592,8 @@ export default function AdminBengkelDashboard() {
       });
       handleResetFormSchedule();
       fetchSchedules(user.bengkel_id);
-    } else {
-      Swal.fire({
-        icon: "error",
-        title: "Gagal",
-        text: data.message,
-        background: "#09090b",
-        color: "#f4f4f5",
-        confirmButtonColor: "#dc2626",
-      });
+    } catch (error) {
+      showErrorDialog(error.message);
     }
   };
 
