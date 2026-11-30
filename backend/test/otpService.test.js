@@ -13,6 +13,7 @@ const TARGET = "6281234567890";
 const createConnection = ({
   latestElapsed = 999,
   record = null,
+  lockRetryAfter = null,
   state = { is_locked: 0, retry_after: null, is_expired: 0 },
 } = {}) => {
   const calls = [];
@@ -22,14 +23,19 @@ const createConnection = ({
     async query(sql, params = []) {
       calls.push({ sql, params });
 
+      if (sql.includes("is_locked")) {
+        return [[{ ...state }], []];
+      }
+      if (sql.includes("TIMESTAMPDIFF(SECOND, NOW(), locked_until)")) {
+        return lockRetryAfter === null
+          ? [[], []]
+          : [[{ retry_after: lockRetryAfter }], []];
+      }
       if (sql.includes("TIMESTAMPDIFF(SECOND, created_at, NOW())")) {
         return [[{ elapsed: latestElapsed }], []];
       }
       if (sql.includes("FOR UPDATE")) {
         return record ? [[{ ...record }], []] : [[], []];
-      }
-      if (sql.includes("is_locked")) {
-        return [[{ ...state }], []];
       }
       return [[{ affectedRows: 1 }], []];
     },
@@ -74,6 +80,42 @@ test("issueOtp menolak permintaan baru terlalu cepat", async () => {
   assert.equal(
     connection.calls.some((call) => call.sql.includes("INSERT INTO otp_codes")),
     false,
+  );
+});
+
+test("issueOtp menolak permintaan saat lockout masih aktif", async () => {
+  const connection = createConnection({ lockRetryAfter: 300 });
+
+  const result = await issueOtp({
+    target: TARGET,
+    purpose: "profile_update",
+    connection,
+  });
+
+  assert.equal(result.status, "locked");
+  assert.equal(result.retryAfterSec, 300);
+  assert.equal(
+    connection.calls.some((call) => call.sql.includes("INSERT INTO otp_codes")),
+    false,
+  );
+});
+
+test("issueOtp membersihkan OTP lama yang sudah tidak berlaku", async () => {
+  const connection = createConnection();
+
+  const result = await issueOtp({
+    target: TARGET,
+    purpose: "register",
+    connection,
+  });
+
+  assert.equal(result.status, "issued");
+  assert.equal(
+    connection.calls.some((call) =>
+      call.sql.includes("DELETE FROM otp_codes") &&
+      call.sql.includes("DATE_SUB(NOW(), INTERVAL 1 DAY)"),
+    ),
+    true,
   );
 });
 
@@ -175,4 +217,33 @@ test("consumeOtp menolak percobaan saat lockout masih aktif", async () => {
 
   assert.equal(result.status, "locked");
   assert.equal(result.retryAfterSec, 120);
+});
+
+test("consumeOtp menolak OTP milik user lain", async () => {
+  const connection = createConnection({
+    record: {
+      id: 5,
+      attempts: 0,
+      code_hash: await bcrypt.hash("123456", 4),
+      payload_name: null,
+      payload_password: null,
+      user_id: 7,
+    },
+  });
+
+  const result = await consumeOtp({
+    target: TARGET,
+    purpose: "profile_update",
+    otp: "123456",
+    userId: 8,
+    connection,
+  });
+
+  assert.equal(result.status, "missing");
+  assert.equal(
+    connection.calls.some((call) =>
+      call.sql.includes("UPDATE otp_codes SET consumed_at"),
+    ),
+    false,
+  );
 });

@@ -14,6 +14,23 @@ const issueOtp = async ({
   userId = null,
   connection = db,
 }) => {
+  const [lockRows] = await connection.query(
+    `SELECT TIMESTAMPDIFF(SECOND, NOW(), locked_until) AS retry_after
+     FROM otp_codes
+     WHERE target = ? AND purpose = ?
+       AND locked_until IS NOT NULL AND locked_until > NOW()
+     ORDER BY id DESC
+     LIMIT 1`,
+    [target, purpose],
+  );
+
+  if (lockRows.length > 0) {
+    return {
+      status: "locked",
+      retryAfterSec: Math.max(1, Number(lockRows[0].retry_after) || 0),
+    };
+  }
+
   const [latestRows] = await connection.query(
     `SELECT TIMESTAMPDIFF(SECOND, created_at, NOW()) AS elapsed
      FROM otp_codes
@@ -33,6 +50,14 @@ const issueOtp = async ({
       };
     }
   }
+
+  await connection.query(
+    `DELETE FROM otp_codes
+     WHERE target = ? AND purpose = ?
+       AND (consumed_at IS NOT NULL OR expires_at < NOW())
+       AND created_at < DATE_SUB(NOW(), INTERVAL 1 DAY)`,
+    [target, purpose],
+  );
 
   await connection.query(
     `UPDATE otp_codes
@@ -71,7 +96,13 @@ const revokeOtp = async ({ target, purpose, connection = db }) => {
   );
 };
 
-const consumeOtp = async ({ target, purpose, otp, connection = db }) => {
+const consumeOtp = async ({
+  target,
+  purpose,
+  otp,
+  userId = null,
+  connection = db,
+}) => {
   const [rows] = await connection.query(
     `SELECT id, attempts, code_hash, payload_name, payload_password, user_id
      FROM otp_codes
@@ -84,6 +115,14 @@ const consumeOtp = async ({ target, purpose, otp, connection = db }) => {
 
   const record = rows[0];
   if (!record) {
+    return { status: "missing" };
+  }
+
+  if (
+    userId !== null &&
+    record.user_id !== null &&
+    Number(record.user_id) !== Number(userId)
+  ) {
     return { status: "missing" };
   }
 

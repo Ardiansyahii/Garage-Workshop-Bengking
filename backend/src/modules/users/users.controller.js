@@ -11,6 +11,10 @@ import {
   consumeOtp,
   buildOtpFailure,
 } from "../../shared/services/otpService.js";
+import {
+  buildProfileUpdatePayload,
+  resolveStoredPassword,
+} from "./profilePayload.js";
 
 // ==========================================
 // 1. GET: Ambil Semua Data Pelanggan (dengan Pagination)
@@ -235,10 +239,7 @@ export const requestProfileUpdateOtp = async (req, res, next) => {
       target,
       purpose: "profile_update",
       userId,
-      payload: {
-        name: name?.trim() || null,
-        password: password || null,
-      },
+      payload: await buildProfileUpdatePayload({ name, password }),
     });
 
     if (issued.status !== "issued") {
@@ -307,6 +308,7 @@ export const updateProfile = async (req, res, next) => {
       target: normalizeWhatsAppNumber(users[0].whatsapp),
       purpose: "profile_update",
       otp,
+      userId,
       connection,
     });
 
@@ -328,9 +330,20 @@ export const updateProfile = async (req, res, next) => {
     }
 
     if (result.record.payload_password) {
-      const hashedPassword = await hashPassword(result.record.payload_password);
+      const storedPassword = await resolveStoredPassword(
+        result.record.payload_password,
+      );
       fields.push("password = ?");
-      values.push(hashedPassword);
+      values.push(storedPassword);
+    }
+
+    if (fields.length === 0) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(400).json({
+        success: false,
+        message: "Tidak ada perubahan profil yang dapat disimpan.",
+      });
     }
 
     values.push(userId);

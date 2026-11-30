@@ -40,7 +40,7 @@ Sumber otorisasi yang authoritative adalah backend JWT middleware dan pemeriksaa
 - Reset password dengan OTP, update profil pelanggan via OTP, serta logout web dengan menghapus cookie.
 - Pembuatan superadmin pertama melalui seed yang mengambil nilai dari environment.
 
-**Catatan implementasi:** OTP disimpan di database bersama (`otp_codes`) sehingga tetap ada setelah restart dan dapat dipakai beberapa instance backend. Kode OTP di-hash, berlaku 5 menit, dibatasi 5 percobaan dengan lockout 15 menit, dan pengiriman ulang dibatasi cooldown 60 detik.
+**Catatan implementasi:** OTP disimpan di database bersama (`otp_codes`) sehingga tetap ada setelah restart dan dapat dipakai beberapa instance backend. Kode OTP di-hash, berlaku 5 menit, dibatasi 5 percobaan dengan lockout 15 menit, dan pengiriman ulang dibatasi cooldown 60 detik. Lockout juga menolak permintaan kode baru, dan password baru pada payload perubahan profil disimpan sebagai hash bcrypt, bukan plaintext.
 
 ### Booking
 
