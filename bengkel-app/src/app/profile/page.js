@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import CustomerNavbar from '../../components/CustomerNavbar';
+import CustomerBottomNav from '../../components/CustomerBottomNav';
 import { fetchWithAuth } from '@/utils/api';
 import { validatePasswordPolicy } from '@/utils/validation';
 import { clearStoredUser, readStoredUser, storeUser } from '@/utils/session';
@@ -335,14 +335,14 @@ export default function ProfilePage() {
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#F7F7F7] text-zinc-900">
-      <CustomerNavbar user={user} activePage="profile" />
+      <CustomerBottomNav user={user} activePage="profile" />
 
       <div className="pointer-events-none fixed inset-0 z-0">
         <Image src="/workshop-bg.png" alt="" aria-hidden="true" fill sizes="100vw" className="object-cover object-center grayscale brightness-[0.7] contrast-[0.95] saturate-0" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#F7F7F7]/90 via-[#F7F7F7]/85 to-[#F7F7F7]/95 backdrop-blur-[6px]" />
       </div>
 
-      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col px-6 pb-8 pt-8">
+      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col px-6 pb-24 pt-8">
         <div className="mb-7">
           <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-zinc-500">Pengaturan Akun</p>
           <h1 className="text-3xl font-black tracking-tight md:text-4xl">Profil Saya</h1>

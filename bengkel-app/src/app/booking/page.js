@@ -8,7 +8,7 @@ import Swal from "sweetalert2";
 import { motion, AnimatePresence } from "framer-motion";
 import { fetchWithAuth } from "@/utils/api";
 import { readStoredUser } from "@/utils/session";
-import CustomerNavbar from "../../components/CustomerNavbar";
+import CustomerBottomNav from "../../components/CustomerBottomNav";
 import {
   Wrench,
   Car,
@@ -275,7 +275,7 @@ export default function BookingPage() {
   }
 
   return (
-    <main className="relative min-h-screen text-[#111111] font-sans antialiased selection:bg-[#111111] selection:text-white">
+    <main className="relative min-h-screen text-[#111111] font-sans antialiased selection:bg-[#111111] selection:text-white pb-24">
       {/* BACKGROUND GAMBAR */}
       <div className="absolute inset-0 z-0 fixed pointer-events-none">
         <Image
@@ -289,7 +289,7 @@ export default function BookingPage() {
         <div className="absolute inset-0 bg-[#F7F7F7]/90 backdrop-blur-md" />
       </div>
 
-      <CustomerNavbar user={user} activePage="booking" />
+      <CustomerBottomNav user={user} activePage="booking" />
 
       <div className="relative z-10 flex min-h-[calc(100vh-80px)] flex-col md:flex-row">
 

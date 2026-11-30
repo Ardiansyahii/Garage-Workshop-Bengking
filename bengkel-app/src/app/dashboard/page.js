@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import EmptyState from "@/components/EmptyState";
-import CustomerNavbar from "../../components/CustomerNavbar";
+import CustomerBottomNav from "../../components/CustomerBottomNav";
 import { fetchWithAuth } from "@/utils/api";
 import { readStoredUser } from "@/utils/session";
 import {
@@ -273,7 +273,7 @@ export default function UserDashboard() {
 
   return (
     <main
-      className="relative min-h-screen bg-[#F7F7F7] text-[#111111] font-sans pb-20 selection:bg-[#111111] selection:text-white antialiased"
+      className="relative min-h-screen bg-[#F7F7F7] text-[#111111] font-sans pb-24 selection:bg-[#111111] selection:text-white antialiased"
       style={{ fontFamily: "Poppins, Inter, ui-sans-serif, system-ui, sans-serif" }}
     >
       <div className="absolute inset-0 z-0 fixed pointer-events-none">
@@ -288,7 +288,7 @@ export default function UserDashboard() {
         <div className="absolute inset-0 bg-gradient-to-b from-[#F7F7F7]/90 via-[#F7F7F7]/85 to-[#F7F7F7]/95 backdrop-blur-[6px]" />
       </div>
 
-      <CustomerNavbar user={user} activePage="dashboard" />
+      <CustomerBottomNav user={user} activePage="dashboard" />
 
       <div className="relative z-10 max-w-6xl mx-auto mt-10 px-6 space-y-8">
         {fetchError && (
