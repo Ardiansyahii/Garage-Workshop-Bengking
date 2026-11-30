@@ -6,6 +6,7 @@ import Swal from "sweetalert2";
 import { motion, AnimatePresence } from "framer-motion";
 import { fetchWithAuth } from "@/utils/api";
 import { showErrorDialog } from "@/utils/feedback";
+import Button from "@/components/ui/Button";
 import { clearStoredUser, readStoredUser } from "@/utils/session";
 import {
   LogOut,
@@ -891,12 +892,9 @@ export default function SuperadminDashboard() {
                         className="w-full bg-zinc-900/50 border border-zinc-800 p-3.5 rounded-xl text-sm text-white outline-none focus:border-red-600 focus:bg-zinc-900 transition-all"
                         placeholder="Alamat Lengkap"
                       ></textarea>
-                      <button
-                        type="submit"
-                        className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-4 rounded-xl transition text-sm shadow-lg shadow-red-900/20 active:scale-[0.98]"
-                      >
+                      <Button type="submit" className="w-full">
                         Simpan Data
-                      </button>
+                      </Button>
                     </form>
                   </div>
                   <div className="lg:col-span-2 bg-zinc-950/80 backdrop-blur-md p-6 rounded-3xl border border-zinc-900/80 shadow-2xl">
@@ -949,7 +947,7 @@ export default function SuperadminDashboard() {
                                   onClick={() => handleDeleteBengkel(b.id)}
                                   className="text-zinc-500 hover:text-white bg-zinc-900 hover:bg-red-600 p-2.5 rounded-lg transition mx-auto shadow-sm"
                                 >
-                                  <Trash2 className="w-4 h-4" />
+                                  <Trash2 className="w-4 h-4" aria-hidden="true" />
                                 </button>
                               </td>
                             </tr>
@@ -1036,12 +1034,9 @@ export default function SuperadminDashboard() {
                         ))}
                       </select>
                       <div className="flex gap-3 pt-2">
-                        <button
-                          type="submit"
-                          className="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-4 rounded-xl transition text-sm shadow-lg active:scale-[0.98]"
-                        >
+                        <Button type="submit" className="flex-1">
                           {isEditingAdmin ? "Update" : "Buat Akun"}
-                        </button>
+                        </Button>
                         {isEditingAdmin && (
                           <button
                             type="button"
@@ -1113,7 +1108,7 @@ export default function SuperadminDashboard() {
                                       }
                                       className="text-zinc-400 hover:text-white bg-zinc-800 hover:bg-red-600 p-2.5 rounded-lg transition shadow-sm"
                                     >
-                                      <Trash2 className="w-4 h-4" />
+                                      <Trash2 className="w-4 h-4" aria-hidden="true" />
                                     </button>
                                   </div>
                                 </td>
@@ -1180,12 +1175,9 @@ export default function SuperadminDashboard() {
                         className="w-full bg-zinc-900/50 border border-zinc-800 p-3.5 rounded-xl text-sm text-white outline-none focus:border-red-600 focus:bg-zinc-900 transition-all"
                         placeholder="Password Aplikasi"
                       />
-                      <button
-                        type="submit"
-                        className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-4 rounded-xl transition text-sm shadow-lg active:scale-[0.98] mt-2"
-                      >
+                      <Button type="submit" className="w-full mt-2">
                         Daftarkan Pelanggan
-                      </button>
+                      </Button>
                     </form>
                   </div>
                   <div className="lg:col-span-2 bg-zinc-950/80 backdrop-blur-md p-6 rounded-3xl border border-zinc-900/80 shadow-2xl">
@@ -1222,7 +1214,7 @@ export default function SuperadminDashboard() {
                                   onClick={() => handleDeleteCustomer(c.id)}
                                   className="text-zinc-500 hover:text-white bg-zinc-900 hover:bg-red-600 p-2 rounded-lg transition shadow-sm mx-auto"
                                 >
-                                  <Trash2 className="w-4 h-4" />
+                                  <Trash2 className="w-4 h-4" aria-hidden="true" />
                                 </button>
                               </td>
                             </tr>
@@ -1291,7 +1283,7 @@ export default function SuperadminDashboard() {
                                   onClick={() => handleDeleteVehicle(v.id)}
                                   className="text-zinc-500 hover:text-white bg-zinc-900 hover:bg-red-600 p-2.5 rounded-lg transition shadow-sm mx-auto"
                                 >
-                                  <Trash2 className="w-4 h-4" />
+                                  <Trash2 className="w-4 h-4" aria-hidden="true" />
                                 </button>
                               </td>
                             </tr>

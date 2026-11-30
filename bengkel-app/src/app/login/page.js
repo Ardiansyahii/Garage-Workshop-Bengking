@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import Button from "@/components/ui/Button";
 import Swal from "sweetalert2";
 import { motion } from "framer-motion";
 import { storeUser } from "@/utils/session";
@@ -289,21 +290,14 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <button
+            <Button
               type="submit"
               disabled={isLoading}
-              className="w-full bg-zinc-900 hover:bg-zinc-800 disabled:bg-zinc-200 disabled:text-zinc-500 text-white font-bold py-4 rounded-xl transition-all text-sm flex items-center justify-center gap-2 mt-4 shadow-lg shadow-zinc-300/60 active:scale-[0.98]"
+              loading={isLoading}
+              className="w-full mt-4"
             >
-              {isLoading ? (
-                <>
-                  <Wrench className="w-4 h-4 animate-spin" /> Mengautentikasi...
-                </>
-              ) : (
-                <>
-                  Akses Sistem <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
+              {isLoading ? 'Mengautentikasi...' : (<><span>Akses Sistem</span><ArrowRight className="w-4 h-4" /></>)}
+            </Button>
           </form>
 
           <div className="mt-8 pt-6 border-t border-zinc-200 text-center">

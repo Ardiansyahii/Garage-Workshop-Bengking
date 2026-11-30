@@ -5,7 +5,10 @@ import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Swal from "sweetalert2";
-import { Wrench, ShieldCheck, ArrowLeft, ArrowRight } from "lucide-react";
+import { Wrench, ShieldCheck, ArrowLeft, ArrowRight, Phone } from "lucide-react";
+import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import Spinner from "@/components/ui/Spinner";
 
 function VerifyContent() {
   const searchParams = useSearchParams();
@@ -120,54 +123,38 @@ function VerifyContent() {
           </p>
 
           <form onSubmit={handleVerify} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-zinc-300 mb-2">
-                Nomor WhatsApp
-              </label>
-              <input
-                type="text"
-                value={whatsapp}
-                onChange={(e) => setWhatsapp(e.target.value)}
-                required
-                className="w-full bg-zinc-900 border border-zinc-800 px-4 py-3 rounded-xl text-xs text-white outline-none focus:border-red-600"
-              />
-            </div>
+            <Input
+              label="Nomor WhatsApp"
+              icon={Phone}
+              type="text"
+              value={whatsapp}
+              onChange={(e) => setWhatsapp(e.target.value)}
+              required
+              inputClassName="text-xs"
+            />
 
-            <div>
-              <label className="block text-xs font-semibold text-zinc-300 mb-2">
-                Kode OTP (6 Digit)
-              </label>
-              <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-zinc-500">
-                  <ShieldCheck className="w-4 h-4" />
-                </span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={6}
-                  required
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
-                  className="w-full bg-zinc-900 border border-zinc-800 pl-10 pr-4 py-3 rounded-xl text-xs text-white tracking-widest text-center font-bold text-lg outline-none focus:border-red-600"
-                  placeholder="123456"
-                />
-              </div>
-            </div>
+            <Input
+              label="Kode OTP (6 Digit)"
+              icon={ShieldCheck}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={6}
+              required
+              value={otp}
+              onChange={(e) => setOtp(e.target.value)}
+              placeholder="123456"
+              inputClassName="text-center text-lg font-bold tracking-widest"
+            />
 
-            <button
+            <Button
               type="submit"
               disabled={isLoading}
-              className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3.5 rounded-xl transition text-xs flex items-center justify-center gap-2 cursor-pointer mt-2"
+              loading={isLoading}
+              className="w-full mt-2"
             >
-              {isLoading ? (
-                "Memverifikasi..."
-              ) : (
-                <>
-                  Verifikasi Akun <ArrowRight className="w-3.5 h-3.5" />
-                </>
-              )}
-            </button>
+              Verifikasi Akun <ArrowRight className="w-3.5 h-3.5" />
+            </Button>
           </form>
         </div>
       </section>
