@@ -46,7 +46,7 @@ export default function ThemeToggle() {
       type="button"
       onClick={toggle}
       aria-label={isLight ? "Mode gelap" : "Mode terang"}
-      className="fixed bottom-5 right-5 z-[100] flex h-12 w-12 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900/90 text-zinc-300 shadow-lg shadow-black/40 backdrop-blur transition-all duration-300 hover:scale-105 hover:border-red-600 hover:text-red-500 hover:shadow-red-600/30"
+      className="fixed bottom-20 right-4 z-[100] flex h-12 w-12 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900/90 text-zinc-300 shadow-lg shadow-black/40 backdrop-blur transition-all duration-300 hover:scale-105 hover:border-red-600 hover:text-red-500 hover:shadow-red-600/30"
     >
       {isLight ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
     </button>

@@ -25,11 +25,13 @@ export default function Button({
   children,
   ...props
 }) {
+  const { disabled, ...buttonProps } = props;
+
   return (
     <button
-      disabled={props.disabled || loading}
+      disabled={disabled || loading}
       className={`inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant] ?? VARIANTS.primary} ${SIZES[size] ?? SIZES.md} ${className}`}
-      {...props}
+      {...buttonProps}
     >
       {loading && (
         <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
