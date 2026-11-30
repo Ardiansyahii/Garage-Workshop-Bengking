@@ -61,9 +61,17 @@ export default function ForgotPasswordPage() {
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
   const [errors, setErrors] = useState({});
   // Pengganti Alert di mobile: banner status inline
   const [notice, setNotice] = useState(null); // { type: "success" | "error", text }
+
+  // Backend membatasi kirim ulang OTP selama 60 detik.
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = setTimeout(() => setResendIn((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
 
   // Kunci scroll body & tutup modal dengan Escape
   useEffect(() => {
@@ -91,6 +99,7 @@ export default function ForgotPasswordPage() {
     if (!res.ok || !data?.success) {
       throw new Error(data?.message || "Gagal mengirim OTP");
     }
+    return data;
   };
 
   const handleRequestOtp = async (e) => {
@@ -103,10 +112,14 @@ export default function ForgotPasswordPage() {
     setNotice(null);
     try {
       setIsSendingOtp(true);
-      await requestOtp();
+      const data = await requestOtp();
       setOtp("");
       setOtpSent(true);
-      setNotice({ type: "success", text: "Kode OTP sudah dikirim ke WhatsApp Anda." });
+      setResendIn(60);
+      setNotice({
+        type: "success",
+        text: data?.message || "Kode OTP sudah dikirim ke WhatsApp Anda.",
+      });
     } catch (err) {
       setNotice({ type: "error", text: err.message || "Terjadi kesalahan, silakan coba lagi." });
     } finally {
@@ -117,6 +130,7 @@ export default function ForgotPasswordPage() {
   const handleChangeNumber = () => {
     setOtpSent(false);
     setOtp("");
+    setResendIn(0);
     setErrors({});
     setNotice(null);
   };
@@ -125,9 +139,13 @@ export default function ForgotPasswordPage() {
     setNotice(null);
     try {
       setIsResending(true);
-      await requestOtp();
+      const data = await requestOtp();
       setOtp("");
-      setNotice({ type: "success", text: "Kode OTP baru sudah dikirim." });
+      setResendIn(60);
+      setNotice({
+        type: "success",
+        text: data?.message || "Kode OTP baru sudah dikirim.",
+      });
     } catch (err) {
       setNotice({ type: "error", text: err.message || "Gagal mengirim ulang OTP." });
     } finally {
@@ -305,7 +323,7 @@ export default function ForgotPasswordPage() {
             <>
               <div className="mx-auto mb-[18px] flex w-fit max-w-full items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-100 px-3.5 py-[7px] text-zinc-900">
                 <ShieldCheck size={14} className="shrink-0" />
-                <span className="min-w-0 truncate text-xs font-semibold">OTP dikirim ke {whatsapp}</span>
+                <span className="min-w-0 truncate text-xs font-semibold">Cek WhatsApp {whatsapp}</span>
               </div>
 
               <div className="mb-4">
@@ -316,11 +334,15 @@ export default function ForgotPasswordPage() {
                 <button
                   type="button"
                   onClick={handleResendOtp}
-                  disabled={isResending || isSubmitting}
+                  disabled={isResending || isSubmitting || resendIn > 0}
                   className={cx("mt-3.5 flex w-full items-center justify-center p-1 disabled:cursor-default", focusRing)}
                 >
                   {isResending ? (
                     <Loader2 size={16} className="animate-spin" />
+                  ) : resendIn > 0 ? (
+                    <span className="text-center text-[13px] text-zinc-500">
+                      Kirim ulang dalam <b className="text-zinc-900">{resendIn} detik</b>
+                    </span>
                   ) : (
                     <span className="text-center text-[13px] text-zinc-500">
                       Tidak menerima kode? <span className="font-bold text-zinc-900 underline">Kirim Ulang</span>
