@@ -34,7 +34,7 @@ export default function Modal({
       aria-labelledby={title ? "modal-title" : undefined}
     >
       <div
-        className={`w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-2xl ${className}`}
+        className={`max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-border bg-surface p-6 shadow-2xl ${className}`}
         onClick={(e) => e.stopPropagation()}
       >
         {title && (
