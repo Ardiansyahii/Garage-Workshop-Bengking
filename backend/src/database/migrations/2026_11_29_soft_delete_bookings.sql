@@ -10,7 +10,7 @@ SET @has_deleted_at := (
 );
 SET @sql := IF(
   @has_deleted_at = 0,
-  'ALTER TABLE bookings ADD COLUMN deleted_at TIMESTAMP NULL AFTER latest_reschedule_reason',
+  'ALTER TABLE bookings ADD COLUMN deleted_at TIMESTAMP NULL',
   'DO 0'
 );
 PREPARE stmt FROM @sql;
