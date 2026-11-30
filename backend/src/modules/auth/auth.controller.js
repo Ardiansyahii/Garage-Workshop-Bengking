@@ -263,7 +263,8 @@ export const requestPasswordResetOtp = async (req, res, next) => {
     if (users.length === 0) {
       return res.status(200).json({
         success: true,
-        message: "Jika nomor tersebut terdaftar, kode OTP akan dikirim ke WhatsApp.",
+        message:
+          "Jika nomor tersebut terdaftar, kode OTP akan dikirim ke WhatsApp Anda.",
       });
     }
 
@@ -298,7 +299,8 @@ export const requestPasswordResetOtp = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      message: "Kode OTP reset password berhasil dikirim ke WhatsApp Anda.",
+      message:
+        "Jika nomor tersebut terdaftar, kode OTP akan dikirim ke WhatsApp Anda.",
     });
   } catch (error) {
     next(error);
