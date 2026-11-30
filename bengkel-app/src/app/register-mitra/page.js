@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import { validatePasswordPolicy } from "@/utils/validation";
+import Button from "@/components/ui/Button";
 import { motion, AnimatePresence } from "framer-motion";
 import Lenis from "@studio-freight/lenis";
 import gsap from "gsap";
@@ -522,25 +523,14 @@ export default function RegisterMitra() {
 
               {/* Submit Button */}
               <div className="pt-4">
-                <motion.button
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.99 }}
+                <Button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full bg-zinc-900 hover:bg-zinc-800 disabled:bg-zinc-200 disabled:text-zinc-500 text-white font-bold py-4 rounded-xl transition shadow-lg shadow-zinc-300/60 flex items-center justify-center gap-2 text-sm"
+                  loading={isLoading}
+                  className="w-full"
                 >
-                  {isLoading ? (
-                    <>
-                      <Wrench className="w-4 h-4 animate-spin text-white" />
-                      <span>Mengirim Data...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Kirim Pengajuan Kemitraan</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </motion.button>
+                  {isLoading ? 'Mengirim Data...' : (<>Kirim Pengajuan Kemitraan <ArrowRight className="w-4 h-4" /></>)}
+                </Button>
               </div>
             </form>
           </motion.div>

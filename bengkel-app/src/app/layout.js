@@ -45,6 +45,11 @@ export default function RootLayout({ children }) {
           `}
         </Script>
         {children}
+        <footer className="mt-auto border-t border-zinc-200/60 bg-white/60 py-6 text-center text-xs text-zinc-500 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400">
+          <div className="mx-auto max-w-6xl px-6">
+            © {new Date().getFullYear()} BengkelKu. System Access.
+          </div>
+        </footer>
         <ThemeToggle />
       </body>
     </html>

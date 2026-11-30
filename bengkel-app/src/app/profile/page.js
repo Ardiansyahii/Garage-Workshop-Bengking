@@ -1,9 +1,13 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Button from '@/components/ui/Button';
+import Input from '@/components/ui/Input';
+import Modal from '@/components/ui/Modal';
+import Spinner from '@/components/ui/Spinner';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import CustomerNavbar from '../../components/CustomerNavbar';
+import CustomerBottomNav from '../../components/CustomerBottomNav';
 import { fetchWithAuth } from '@/utils/api';
 import { validatePasswordPolicy } from '@/utils/validation';
 import { clearStoredUser, readStoredUser, storeUser } from '@/utils/session';
@@ -65,38 +69,6 @@ function EyeButton({ visible, onClick }) {
     <button type="button" onClick={onClick} aria-label={visible ? 'Sembunyikan password' : 'Tampilkan password'} className="text-zinc-500">
       {visible ? <EyeOff size={18} /> : <Eye size={18} />}
     </button>
-  );
-}
-
-function Modal({ title, onClose, disabled, children }) {
-  const titleId = useId();
-
-  useEffect(() => {
-    const onKey = (event) => {
-      if (event.key === 'Escape' && !disabled) onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [disabled, onClose]);
-
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-5" onClick={() => !disabled && onClose()}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="max-h-[90vh] w-full max-w-[420px] overflow-y-auto rounded-[28px] bg-white p-7"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 id={titleId} className="text-[22px] font-extrabold">{title}</h2>
-          <button onClick={onClose} disabled={disabled} aria-label="Tutup" className="text-zinc-500">
-            <X size={20} />
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
   );
 }
 
@@ -328,21 +300,21 @@ export default function ProfilePage() {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F7F7F7]">
-        <div className="h-9 w-9 animate-spin rounded-full border-[3px] border-zinc-200 border-t-zinc-900" />
+        <Spinner size="lg" className="text-[#111111]" />
       </div>
     );
   }
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#F7F7F7] text-zinc-900">
-      <CustomerNavbar user={user} activePage="profile" />
+      <CustomerBottomNav user={user} activePage="profile" />
 
       <div className="pointer-events-none fixed inset-0 z-0">
         <Image src="/workshop-bg.png" alt="" aria-hidden="true" fill sizes="100vw" className="object-cover object-center grayscale brightness-[0.7] contrast-[0.95] saturate-0" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#F7F7F7]/90 via-[#F7F7F7]/85 to-[#F7F7F7]/95 backdrop-blur-[6px]" />
       </div>
 
-      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col px-6 pb-8 pt-8">
+      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col px-6 pb-24 pt-8">
         <div className="mb-7">
           <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-zinc-500">Pengaturan Akun</p>
           <h1 className="text-3xl font-black tracking-tight md:text-4xl">Profil Saya</h1>
@@ -361,9 +333,9 @@ export default function ProfilePage() {
               {user?.role ? capitalize(user.role) : '-'} · BengkelKu
             </span>
             <p className="mt-6 max-w-xs text-sm leading-relaxed text-zinc-500">Profil Anda digunakan untuk mengelola reservasi dan informasi layanan.</p>
-            <button onClick={handleLogout} className={`${cx.btn} mt-auto w-full border border-zinc-300 bg-white text-red-600 hover:bg-red-50`}>
+            <Button variant="outline" onClick={handleLogout} className="mt-auto w-full text-red-600 hover:bg-red-50">
               <LogOut size={16} /> Keluar
-            </button>
+            </Button>
           </section>
 
           {/* Kartu kanan: informasi akun */}
@@ -376,9 +348,9 @@ export default function ProfilePage() {
             <InfoField label="Password" icon={<Lock size={18} />} value="••••••••" />
             <div className="mt-auto border-t border-zinc-100 pt-6">
               <p className="mb-4 text-xs leading-relaxed text-zinc-500">Perubahan username atau password akan diverifikasi melalui kode OTP WhatsApp.</p>
-              <button onClick={openEdit} className={`${cx.btn} w-full bg-zinc-900 text-white hover:bg-zinc-700`}>
+              <Button onClick={openEdit} className="w-full">
                 <Edit3 size={16} /> Edit Profil
-              </button>
+              </Button>
             </div>
           </section>
         </div>
@@ -387,93 +359,58 @@ export default function ProfilePage() {
       </main>
 
       {/* Modal 1: edit profil */}
-      {editOpen && (
-        <Modal title="Edit Profil" onClose={() => setEditOpen(false)} disabled={saving}>
-          <Field
-            label="Username"
-            icon={<User size={18} />}
-            value={form.name}
-            onChange={setField('name')}
-            placeholder="Nama lengkap"
-            error={errors.name}
-          />
-          <Field
-            label="Password Baru (opsional)"
-            icon={<Lock size={18} />}
-            type={showPw ? 'text' : 'password'}
-            value={form.password}
-            onChange={setField('password')}
-            placeholder="Kosongkan jika tidak diubah"
-            error={errors.password}
-            right={<EyeButton visible={showPw} onClick={() => setShowPw((v) => !v)} />}
-          />
+      <Modal open={editOpen} title="Edit Profil" onClose={() => setEditOpen(false)} disabled={saving}>
+        <div className="space-y-4">
+          <Input label="Username" icon={User} value={form.name} onChange={setField('name')} placeholder="Nama lengkap" error={errors.name} />
+          <Input label="Password Baru (opsional)" icon={Lock} type={showPw ? 'text' : 'password'} value={form.password} onChange={setField('password')} placeholder="Kosongkan jika tidak diubah" error={errors.password} right={<EyeButton visible={showPw} onClick={() => setShowPw((v) => !v)} />} />
           {form.password && (
-            <Field
-              label="Konfirmasi Password"
-              icon={<Lock size={18} />}
-              type={showConfirm ? 'text' : 'password'}
-              value={form.confirm}
-              onChange={setField('confirm')}
-              placeholder="Ulangi password baru"
-              error={errors.confirm}
-              right={<EyeButton visible={showConfirm} onClick={() => setShowConfirm((v) => !v)} />}
-            />
+            <Input label="Konfirmasi Password" icon={Lock} type={showConfirm ? 'text' : 'password'} value={form.confirm} onChange={setField('confirm')} placeholder="Ulangi password baru" error={errors.confirm} right={<EyeButton visible={showConfirm} onClick={() => setShowConfirm((v) => !v)} />} />
           )}
           <div className="mt-2 flex gap-2.5">
-            <button onClick={() => setEditOpen(false)} disabled={saving} className={`${cx.btn} flex-1 border border-zinc-300 bg-white`}>
-              Batal
-            </button>
-            <button onClick={handleSubmitEdit} disabled={saving} className={`${cx.btn} flex-1 bg-zinc-900 text-white enabled:hover:bg-zinc-700 disabled:bg-zinc-400`}>
-              {saving ? <span className={cx.spinner} /> : <><Check size={16} /> Kirim OTP</>}
-            </button>
+            <Button variant="secondary" onClick={() => setEditOpen(false)} disabled={saving} className="flex-1">Batal</Button>
+            <Button onClick={handleSubmitEdit} disabled={saving} loading={saving} className="flex-1"><Check size={16} /> Kirim OTP</Button>
           </div>
-        </Modal>
-      )}
+        </div>
+      </Modal>
 
       {/* Modal 2: verifikasi OTP */}
-      {otpOpen && (
-        <Modal title="Verifikasi OTP" onClose={closeOtp} disabled={verifying || resending}>
-          {pendingLabel && (
-            <span className={`${cx.badge} mb-3`}>
-              <Edit3 size={13} /> Sedang mengganti {pendingLabel}
-            </span>
+      <Modal open={otpOpen} title="Verifikasi OTP" onClose={closeOtp} disabled={verifying || resending}>
+        {pendingLabel && (
+          <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3.5 py-[7px] text-xs font-semibold text-text">
+            <Edit3 size={13} /> Sedang mengganti {pendingLabel}
+          </span>
+        )}
+        <p className="mb-[18px] text-[13px] leading-relaxed text-muted">
+          Masukkan 6 digit kode OTP yang sudah dikirim ke WhatsApp {user?.whatsapp || 'Anda'}.
+        </p>
+        <OtpInput
+          value={form.otp}
+          onChange={(value) => {
+            setForm((current) => ({ ...current, otp: value }));
+            if (value.length === OTP_LENGTH && !verifying && !resending) {
+              handleVerify(value);
+            }
+          }}
+          error={!!errors.otp}
+          disabled={verifying}
+        />
+        {errors.otp && <p className="mt-1.5 text-center text-xs text-red-600">{errors.otp}</p>}
+
+        <button onClick={handleResend} disabled={resending || verifying || resendIn > 0} className="mx-auto mb-2 mt-3.5 flex items-center text-[13px] text-muted disabled:cursor-default">
+          {resending ? (
+            <Spinner size="sm" />
+          ) : resendIn > 0 ? (
+            <>Kirim ulang dalam&nbsp;<b className="text-text">{resendIn} detik</b></>
+          ) : (
+            <>Tidak menerima kode?&nbsp;<b className="text-text underline">Kirim Ulang</b></>
           )}
-          <p className="mb-[18px] text-[13px] leading-relaxed text-zinc-500">
-            Masukkan 6 digit kode OTP yang sudah dikirim ke WhatsApp {user?.whatsapp || 'Anda'}.
-          </p>
-          <OtpInput
-            value={form.otp}
-            onChange={(value) => {
-              setForm((current) => ({ ...current, otp: value }));
-              if (value.length === OTP_LENGTH && !verifying && !resending) {
-                handleVerify(value);
-              }
-            }}
-            error={!!errors.otp}
-            disabled={verifying}
-          />
-          {errors.otp && <p className="mt-1.5 text-center text-xs text-red-600">{errors.otp}</p>}
+        </button>
 
-          <button onClick={handleResend} disabled={resending || verifying || resendIn > 0} className="mx-auto mb-2 mt-3.5 flex items-center text-[13px] text-zinc-500 disabled:cursor-default">
-            {resending ? (
-              <span className="h-[18px] w-[18px] animate-spin rounded-full border-2 border-zinc-200 border-t-zinc-900" />
-            ) : resendIn > 0 ? (
-              <>Kirim ulang dalam&nbsp;<b className="text-zinc-900">{resendIn} detik</b></>
-            ) : (
-              <>Tidak menerima kode?&nbsp;<b className="text-zinc-900 underline">Kirim Ulang</b></>
-            )}
-          </button>
-
-          <div className="mt-2 flex gap-2.5">
-            <button onClick={closeOtp} disabled={verifying || resending} className={`${cx.btn} flex-1 border border-zinc-300 bg-white`}>
-              Batal
-            </button>
-            <button onClick={handleVerify} disabled={verifying || resending} className={`${cx.btn} flex-1 bg-zinc-900 text-white enabled:hover:bg-zinc-700 disabled:bg-zinc-400`}>
-              {verifying ? <span className={cx.spinner} /> : <><Check size={16} /> Verifikasi</>}
-            </button>
-          </div>
-        </Modal>
-      )}
+        <div className="mt-2 flex gap-2.5">
+          <Button variant="secondary" onClick={closeOtp} disabled={verifying || resending} className="flex-1">Batal</Button>
+          <Button onClick={handleVerify} disabled={verifying || resending} loading={verifying} className="flex-1"><Check size={16} /> Verifikasi</Button>
+        </div>
+      </Modal>
 
       {/* Toast */}
       {toast && (

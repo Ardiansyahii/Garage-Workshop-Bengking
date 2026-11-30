@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { validatePasswordPolicy } from "@/utils/validation";
+import Button from "@/components/ui/Button";
 import {
   Wrench,
   Phone,
@@ -308,19 +309,9 @@ export default function ForgotPasswordPage() {
           </div>
 
           {!otpSent ? (
-            <button type="submit" disabled={isSendingOtp} className={primaryBtn}>
-              {isSendingOtp ? (
-                <span className={btnRow}>
-                  <Loader2 size={16} className="animate-spin" />
-                  Mengirim OTP...
-                </span>
-              ) : (
-                <span className={btnRow}>
-                  Kirim Kode OTP
-                  <ArrowRight size={16} />
-                </span>
-              )}
-            </button>
+            <Button type="submit" disabled={isSendingOtp} loading={isSendingOtp} className="w-full">
+              {isSendingOtp ? 'Mengirim OTP...' : (<><span>Kirim Kode OTP</span><ArrowRight size={16} /></>)}
+            </Button>
           ) : (
             <>
               <div className="mx-auto mb-[18px] flex w-fit max-w-full items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-100 px-3.5 py-[7px] text-zinc-900">
@@ -353,12 +344,10 @@ export default function ForgotPasswordPage() {
                 </button>
               </div>
 
-              <button type="submit" className={primaryBtn}>
-                <span className={btnRow}>
-                  Verifikasi
-                  <ArrowRight size={16} />
-                </span>
-              </button>
+              <Button type="submit" className="w-full">
+                Verifikasi
+                <ArrowRight size={16} />
+              </Button>
             </>
           )}
 

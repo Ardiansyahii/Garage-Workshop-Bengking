@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import { validatePasswordPolicy } from "@/utils/validation";
+import Button from "@/components/ui/Button";
 import { motion } from "framer-motion";
 import {
   Wrench,
@@ -316,22 +317,14 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            <button
+            <Button
               type="submit"
               disabled={isLoading}
-              className="w-full bg-neutral-900 hover:bg-zinc-800 disabled:bg-zinc-200 disabled:text-zinc-400 text-white font-bold py-4 rounded-xl transition-all text-sm flex items-center justify-center gap-2 mt-4 shadow-lg shadow-zinc-900/20 active:scale-[0.98] group"
+              loading={isLoading}
+              className="w-full mt-4"
             >
-              {isLoading ? (
-                <>
-                  <Wrench className="w-4 h-4 animate-spin" /> Memproses Data...
-                </>
-              ) : (
-                <>
-                  Daftar Sekarang{" "}
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                </>
-              )}
-            </button>
+              {isLoading ? 'Memproses Data...' : (<>Daftar Sekarang <ArrowRight className="w-4 h-4" /></>)}
+            </Button>
           </form>
 
           <div className="mt-8 pt-6 border-t border-zinc-200 text-center">
