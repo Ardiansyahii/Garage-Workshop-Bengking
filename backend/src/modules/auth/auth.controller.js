@@ -122,7 +122,9 @@ export const verifyOtp = async (req, res, next) => {
     });
 
     if (result.status !== "valid") {
-      await connection.rollback();
+      // consumeOtp menulis attempts/locked_until di transaksi ini. Commit agar
+      // percobaan gagal tetap terhitung walaupun verifikasi tidak berhasil.
+      await connection.commit();
       transactionStarted = false;
       const failure = buildOtpFailure(result, {
         missing:
@@ -337,7 +339,8 @@ export const resetPassword = async (req, res, next) => {
     });
 
     if (result.status !== "valid") {
-      await connection.rollback();
+      // Counter percobaan harus dipertahankan walau reset password gagal.
+      await connection.commit();
       transactionStarted = false;
       const failure = buildOtpFailure(result, {
         expired: "Kode OTP sudah kedaluwarsa. Silakan minta kode baru.",

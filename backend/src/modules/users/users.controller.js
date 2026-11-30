@@ -313,7 +313,8 @@ export const updateProfile = async (req, res, next) => {
     });
 
     if (result.status !== "valid") {
-      await connection.rollback();
+      // Counter percobaan dan consumed_at harus tersimpan walau update gagal.
+      await connection.commit();
       transactionStarted = false;
       const failure = buildOtpFailure(result);
       return res.status(failure.statusCode).json({
@@ -338,7 +339,8 @@ export const updateProfile = async (req, res, next) => {
     }
 
     if (fields.length === 0) {
-      await connection.rollback();
+      // OTP sudah terpakai; commit agar consumed_at tetap tersimpan.
+      await connection.commit();
       transactionStarted = false;
       return res.status(400).json({
         success: false,
