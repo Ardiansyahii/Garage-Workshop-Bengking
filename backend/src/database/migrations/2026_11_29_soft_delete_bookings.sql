@@ -50,16 +50,26 @@ SET @fk_rule := (
     AND r.CONSTRAINT_NAME = @fk_name
   LIMIT 1
 );
-SET @sql := IF(
+-- MySQL tidak mengizinkan DROP dan ADD dengan nama constraint yang sama
+-- dalam satu ALTER TABLE, jadi kedua langkah dipisah.
+SET @drop_sql := IF(
+  @fk_name IS NOT NULL AND @fk_rule = 'CASCADE',
+  CONCAT('ALTER TABLE bookings DROP FOREIGN KEY `', REPLACE(@fk_name, '`', '``'), '`'),
+  'DO 0'
+);
+PREPARE stmt FROM @drop_sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @add_sql := IF(
   @fk_name IS NOT NULL AND @fk_rule = 'CASCADE',
   CONCAT(
-    'ALTER TABLE bookings DROP FOREIGN KEY `', REPLACE(@fk_name, '`', '``'),
-    '`, ADD CONSTRAINT `', REPLACE(@fk_name, '`', '``'),
+    'ALTER TABLE bookings ADD CONSTRAINT `', REPLACE(@fk_name, '`', '``'),
     '` FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT'
   ),
   'DO 0'
 );
-PREPARE stmt FROM @sql;
+PREPARE stmt FROM @add_sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
@@ -80,16 +90,24 @@ SET @fk_rule := (
     AND r.CONSTRAINT_NAME = @fk_name
   LIMIT 1
 );
-SET @sql := IF(
+SET @drop_sql := IF(
+  @fk_name IS NOT NULL AND @fk_rule = 'CASCADE',
+  CONCAT('ALTER TABLE bookings DROP FOREIGN KEY `', REPLACE(@fk_name, '`', '``'), '`'),
+  'DO 0'
+);
+PREPARE stmt FROM @drop_sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @add_sql := IF(
   @fk_name IS NOT NULL AND @fk_rule = 'CASCADE',
   CONCAT(
-    'ALTER TABLE bookings DROP FOREIGN KEY `', REPLACE(@fk_name, '`', '``'),
-    '`, ADD CONSTRAINT `', REPLACE(@fk_name, '`', '``'),
+    'ALTER TABLE bookings ADD CONSTRAINT `', REPLACE(@fk_name, '`', '``'),
     '` FOREIGN KEY (bengkel_id) REFERENCES bengkels(id) ON DELETE RESTRICT'
   ),
   'DO 0'
 );
-PREPARE stmt FROM @sql;
+PREPARE stmt FROM @add_sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
@@ -110,16 +128,24 @@ SET @fk_rule := (
     AND r.CONSTRAINT_NAME = @fk_name
   LIMIT 1
 );
-SET @sql := IF(
+SET @drop_sql := IF(
+  @fk_name IS NOT NULL AND @fk_rule = 'CASCADE',
+  CONCAT('ALTER TABLE bookings DROP FOREIGN KEY `', REPLACE(@fk_name, '`', '``'), '`'),
+  'DO 0'
+);
+PREPARE stmt FROM @drop_sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @add_sql := IF(
   @fk_name IS NOT NULL AND @fk_rule = 'CASCADE',
   CONCAT(
-    'ALTER TABLE bookings DROP FOREIGN KEY `', REPLACE(@fk_name, '`', '``'),
-    '`, ADD CONSTRAINT `', REPLACE(@fk_name, '`', '``'),
+    'ALTER TABLE bookings ADD CONSTRAINT `', REPLACE(@fk_name, '`', '``'),
     '` FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE RESTRICT'
   ),
   'DO 0'
 );
-PREPARE stmt FROM @sql;
+PREPARE stmt FROM @add_sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
@@ -140,15 +166,23 @@ SET @fk_rule := (
     AND r.CONSTRAINT_NAME = @fk_name
   LIMIT 1
 );
-SET @sql := IF(
+SET @drop_sql := IF(
+  @fk_name IS NOT NULL AND @fk_rule = 'CASCADE',
+  CONCAT('ALTER TABLE bookings DROP FOREIGN KEY `', REPLACE(@fk_name, '`', '``'), '`'),
+  'DO 0'
+);
+PREPARE stmt FROM @drop_sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @add_sql := IF(
   @fk_name IS NOT NULL AND @fk_rule = 'CASCADE',
   CONCAT(
-    'ALTER TABLE bookings DROP FOREIGN KEY `', REPLACE(@fk_name, '`', '``'),
-    '`, ADD CONSTRAINT `', REPLACE(@fk_name, '`', '``'),
+    'ALTER TABLE bookings ADD CONSTRAINT `', REPLACE(@fk_name, '`', '``'),
     '` FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE RESTRICT'
   ),
   'DO 0'
 );
-PREPARE stmt FROM @sql;
+PREPARE stmt FROM @add_sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
