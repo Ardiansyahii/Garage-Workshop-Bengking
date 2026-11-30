@@ -947,7 +947,7 @@ export default function SuperadminDashboard() {
                                   onClick={() => handleDeleteBengkel(b.id)}
                                   className="text-zinc-500 hover:text-white bg-zinc-900 hover:bg-red-600 p-2.5 rounded-lg transition mx-auto shadow-sm"
                                 >
-                                  <Trash2 className="w-4 h-4" />
+                                  <Trash2 className="w-4 h-4" aria-hidden="true" />
                                 </button>
                               </td>
                             </tr>
@@ -1108,7 +1108,7 @@ export default function SuperadminDashboard() {
                                       }
                                       className="text-zinc-400 hover:text-white bg-zinc-800 hover:bg-red-600 p-2.5 rounded-lg transition shadow-sm"
                                     >
-                                      <Trash2 className="w-4 h-4" />
+                                      <Trash2 className="w-4 h-4" aria-hidden="true" />
                                     </button>
                                   </div>
                                 </td>
@@ -1214,7 +1214,7 @@ export default function SuperadminDashboard() {
                                   onClick={() => handleDeleteCustomer(c.id)}
                                   className="text-zinc-500 hover:text-white bg-zinc-900 hover:bg-red-600 p-2 rounded-lg transition shadow-sm mx-auto"
                                 >
-                                  <Trash2 className="w-4 h-4" />
+                                  <Trash2 className="w-4 h-4" aria-hidden="true" />
                                 </button>
                               </td>
                             </tr>
@@ -1283,7 +1283,7 @@ export default function SuperadminDashboard() {
                                   onClick={() => handleDeleteVehicle(v.id)}
                                   className="text-zinc-500 hover:text-white bg-zinc-900 hover:bg-red-600 p-2.5 rounded-lg transition shadow-sm mx-auto"
                                 >
-                                  <Trash2 className="w-4 h-4" />
+                                  <Trash2 className="w-4 h-4" aria-hidden="true" />
                                 </button>
                               </td>
                             </tr>

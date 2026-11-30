@@ -1381,9 +1381,10 @@ export default function AdminBengkelDashboard() {
                                 <td className="p-4 text-center">
                                   <button
                                     onClick={() => handleDeleteService(s.id)}
+                                    aria-label="Hapus layanan"
                                     className="text-zinc-500 hover:text-white bg-zinc-900 hover:bg-red-600 p-2.5 rounded-lg transition shadow-sm mx-auto"
                                   >
-                                    <Trash2 className="w-4 h-4" />
+                                    <Trash2 className="w-4 h-4" aria-hidden="true" />
                                   </button>
                                 </td>
                               </tr>
@@ -1596,9 +1597,10 @@ export default function AdminBengkelDashboard() {
                                       onClick={() =>
                                         handleDeleteSchedule(item.id)
                                       }
+                                      aria-label="Hapus jadwal"
                                       className="text-zinc-400 hover:text-white bg-zinc-800 hover:bg-red-600 p-2.5 rounded-lg transition shadow-sm"
                                     >
-                                      <Trash2 className="w-4 h-4" />
+                                      <Trash2 className="w-4 h-4" aria-hidden="true" />
                                     </button>
                                   </div>
                                 </td>
