@@ -5,6 +5,9 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import EmptyState from "@/components/EmptyState";
+import Badge from "@/components/ui/Badge";
+import Button from "@/components/ui/Button";
+import Spinner from "@/components/ui/Spinner";
 import CustomerBottomNav from "../../components/CustomerBottomNav";
 import { fetchWithAuth } from "@/utils/api";
 import { readStoredUser } from "@/utils/session";
@@ -220,53 +223,33 @@ export default function UserDashboard() {
     return booking.status === activeTab;
   });
 
-  // Badge status: hanya hitam, putih, dan abu-abu
+  // Badge status: pakai komponen shared Badge (token-based)
   const getStatusBadge = (status) => {
-    switch (status) {
-      case "Menunggu":
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-[#F1F1F1] text-[#4B5563] border border-[#E5E5E5]">
-            <Clock className="w-3.5 h-3.5" strokeWidth={2.25} /> Menunggu
-          </span>
-        );
-      case "Diproses":
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-[#111111]/10 text-[#111111] border border-[#111111]/30">
-            <Wrench
-              className="w-3.5 h-3.5"
-              strokeWidth={2.25}
-            />{" "}
-            Sedang Dikerjakan
-          </span>
-        );
-      case "Selesai":
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-[#333333] text-white border border-[#333333]">
-            <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={2.25} /> Selesai
-          </span>
-        );
-      case "Batal":
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-[#F1F1F1] text-[#9CA3AF] border border-[#E5E5E5]">
-            <XCircle className="w-3.5 h-3.5" strokeWidth={2.25} /> Batal
-          </span>
-        );
-      default:
-        return (
-          <span className="px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-[#F1F1F1] text-[#4B5563] border border-[#E5E5E5]">
-            {status}
-          </span>
-        );
-    }
+    const iconClass = "w-3.5 h-3.5";
+    const label =
+      status === "Diproses" ? "Sedang Dikerjakan" : status || "-";
+    const icon =
+      status === "Menunggu" ? (
+        <Clock className={iconClass} strokeWidth={2.25} />
+      ) : status === "Diproses" ? (
+        <Wrench className={iconClass} strokeWidth={2.25} />
+      ) : status === "Selesai" ? (
+        <CheckCircle2 className={iconClass} strokeWidth={2.25} />
+      ) : status === "Batal" ? (
+        <XCircle className={iconClass} strokeWidth={2.25} />
+      ) : null;
+    return (
+      <Badge status={status}>
+        {icon} {label}
+      </Badge>
+    );
   };
 
   if (isLoading) {
     return (
-      <div
-        className="min-h-screen bg-[#F7F7F7] flex items-center justify-center text-sm font-medium tracking-wide text-[#6B7280]"
-        style={{ fontFamily: "Poppins, Inter, ui-sans-serif, system-ui, sans-serif" }}
-      >
-        Memuat data...
+      <div className="min-h-screen bg-[#F7F7F7] flex flex-col items-center justify-center gap-3 text-sm font-medium tracking-wide text-[#6B7280]">
+        <Spinner size="lg" className="text-[#111111]" />
+        <span>Memuat data...</span>
       </div>
     );
   }
@@ -274,7 +257,6 @@ export default function UserDashboard() {
   return (
     <main
       className="relative min-h-screen bg-[#F7F7F7] text-[#111111] font-sans pb-24 selection:bg-[#111111] selection:text-white antialiased"
-      style={{ fontFamily: "Poppins, Inter, ui-sans-serif, system-ui, sans-serif" }}
     >
       <div className="absolute inset-0 z-0 fixed pointer-events-none">
         <Image
@@ -297,13 +279,14 @@ export default function UserDashboard() {
             className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700 sm:flex-row sm:items-center sm:justify-between"
           >
             <span>{fetchError}</span>
-            <button
+            <Button
               type="button"
               onClick={fetchBookings}
-              className="self-start rounded-xl bg-[#111111] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#333333] sm:self-auto"
+              size="sm"
+              className="self-start sm:self-auto"
             >
               Coba lagi
-            </button>
+            </Button>
           </div>
         )}
         <div className="bg-white/90 backdrop-blur-md rounded-2xl border border-[#E5E5E5] flex overflow-x-auto p-1.5 gap-1 shadow-[0_8px_30px_-12px_rgba(0,0,0,0.1)] scrollbar-none">
