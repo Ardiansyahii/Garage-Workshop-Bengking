@@ -112,13 +112,14 @@ export default function ForgotPasswordPage() {
     setNotice(null);
     try {
       setIsSendingOtp(true);
-      const data = await requestOtp();
+      await requestOtp();
       setOtp("");
       setOtpSent(true);
       setResendIn(60);
       setNotice({
         type: "success",
-        text: data?.message || "Kode OTP sudah dikirim ke WhatsApp Anda.",
+        // Pesan generik sengaja sama untuk nomor terdaftar dan tidak terdaftar.
+        text: "Jika nomor tersebut terdaftar, kode OTP akan dikirim ke WhatsApp Anda.",
       });
     } catch (err) {
       setNotice({ type: "error", text: err.message || "Terjadi kesalahan, silakan coba lagi." });
@@ -139,12 +140,13 @@ export default function ForgotPasswordPage() {
     setNotice(null);
     try {
       setIsResending(true);
-      const data = await requestOtp();
+      await requestOtp();
       setOtp("");
       setResendIn(60);
       setNotice({
         type: "success",
-        text: data?.message || "Kode OTP baru sudah dikirim.",
+        // Jangan tampilkan pesan backend yang membedakan status nomor.
+        text: "Jika nomor tersebut terdaftar, kode OTP akan dikirim ke WhatsApp Anda.",
       });
     } catch (err) {
       setNotice({ type: "error", text: err.message || "Gagal mengirim ulang OTP." });
