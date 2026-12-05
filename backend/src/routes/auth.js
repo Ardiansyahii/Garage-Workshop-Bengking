@@ -1,24 +1,43 @@
 const express = require("express");
 const router = express.Router();
+
 const authController = require("../controllers/authController");
+const googleAuthController = require("../controllers/googleAuthController");
 
-// ==========================================
-// ROUTES UNTUK AUTENTIKASI
-// ==========================================
+// Register
+router.post(
+  "/register",
+  authController.register
+);
 
-// POST /api/auth/register
-router.post("/register", authController.register);
+// Login biasa
+router.post(
+  "/login",
+  authController.login
+);
 
-// POST /api/auth/login
-router.post("/login", authController.login);
+// Login Google
+router.post(
+  "/google",
+  googleAuthController.login
+);
 
-// POST /api/auth/verify-otp
-router.post("/verify-otp", authController.verifyOtp);
+// Verify OTP
+router.post(
+  "/verify-otp",
+  authController.verifyOtp
+);
 
-// POST /api/auth/request-reset-otp
-router.post("/request-reset-otp", authController.requestPasswordResetOtp);
+// Request reset password OTP
+router.post(
+  "/request-reset-otp",
+  authController.requestPasswordResetOtp
+);
 
-// POST /api/auth/reset-password
-router.post("/reset-password", authController.resetPassword);
+// Reset password
+router.post(
+  "/reset-password",
+  authController.resetPassword
+);
 
 module.exports = router;

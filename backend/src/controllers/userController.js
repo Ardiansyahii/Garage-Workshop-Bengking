@@ -123,12 +123,22 @@ exports.getProfile = async (req, res, next) => {
 exports.requestProfileUpdateOtp = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const { name, password } = req.body;
+    const { name, password, whatsapp } = req.body;
+    const normalizedNewWhatsapp = whatsapp
+      ? normalizeWhatsAppNumber(whatsapp)
+      : null;
 
-    if ((!name || !name.trim()) && !password) {
+    if ((!name || !name.trim()) && !password && !normalizedNewWhatsapp) {
       return res.status(400).json({
         success: false,
-        message: "Username atau password baru wajib diisi",
+        message: "Nama, WhatsApp, atau password baru wajib diisi",
+      });
+    }
+
+    if (whatsapp && !normalizedNewWhatsapp) {
+      return res.status(400).json({
+        success: false,
+        message: "Nomor WhatsApp tidak valid.",
       });
     }
 
@@ -147,16 +157,38 @@ exports.requestProfileUpdateOtp = async (req, res, next) => {
       return res.status(404).json({ success: false, message: "User tidak ditemukan" });
     }
 
+    const targetWhatsapp = normalizedNewWhatsapp || users[0].whatsapp;
+    if (!targetWhatsapp) {
+      return res.status(400).json({
+        success: false,
+        message: "Nomor WhatsApp wajib diisi untuk melengkapi profil Google.",
+      });
+    }
+
+    if (normalizedNewWhatsapp) {
+      const [existingUsers] = await db.query(
+        "SELECT id FROM users WHERE whatsapp = ? AND id <> ?",
+        [normalizedNewWhatsapp, userId],
+      );
+      if (existingUsers.length > 0) {
+        return res.status(409).json({
+          success: false,
+          message: "Nomor WhatsApp sudah digunakan akun lain.",
+        });
+      }
+    }
+
     const otp = generateOtp();
     profileOtpStore.set(userId, {
       name: name?.trim() || null,
       password: password || null,
+      whatsapp: normalizedNewWhatsapp,
       otp,
       expiresAt: Date.now() + PROFILE_OTP_TTL_MS,
     });
 
     const sendResult = await sendWhatsAppNotification(
-      normalizeWhatsAppNumber(users[0].whatsapp),
+      targetWhatsapp,
       `Kode OTP perubahan profil Apex Garage adalah *${otp}*.\n\nKode ini berlaku selama 5 menit.`,
     );
 
@@ -221,6 +253,19 @@ exports.updateProfile = async (req, res, next) => {
       const hashedPassword = await bcrypt.hash(pendingUpdate.password, salt);
       fields.push("password = ?");
       values.push(hashedPassword);
+    }
+
+    if (pendingUpdate.whatsapp) {
+      fields.push("whatsapp = ?");
+      values.push(pendingUpdate.whatsapp);
+    }
+
+    if (fields.length === 0) {
+      profileOtpStore.delete(userId);
+      return res.status(400).json({
+        success: false,
+        message: "Tidak ada perubahan profil untuk disimpan.",
+      });
     }
 
     values.push(userId);

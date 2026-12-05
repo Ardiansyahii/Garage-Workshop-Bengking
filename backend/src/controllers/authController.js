@@ -1,12 +1,14 @@
 const bcrypt = require("bcryptjs");
 const db = require("../config/db");
-const jwt = require("jsonwebtoken");
+const {
+  createApplicationToken,
+  formatAuthenticatedUser,
+} = require("../utils/authToken");
 const {
   sendWhatsAppNotification,
   normalizeWhatsAppNumber,
 } = require("../utils/fonnte");
 // Perhatikan: Folder middleware sekarang sudah pakai 's' (middlewares)
-const { SECRET_KEY } = require("../middlewares/auth.js");
 
 const otpStore = new Map();
 const passwordResetStore = new Map();
@@ -276,15 +278,7 @@ exports.login = async (req, res, next) => {
     }
 
     // Generate Token JWT
-    const token = jwt.sign(
-      {
-        id: user.id,
-        role: user.role,
-        bengkel_id: user.bengkel_id,
-      },
-      SECRET_KEY,
-      { expiresIn: "24h" },
-    );
+    const token = createApplicationToken(user);
 
     // Response sukses
     return res.status(200).json({
@@ -292,13 +286,7 @@ exports.login = async (req, res, next) => {
       message: `Login berhasil sebagai ${user.role}!`,
       role: user.role,
       token: token,
-      user: {
-        id: user.id,
-        name: user.name,
-        whatsapp: user.whatsapp,
-        role: user.role,
-        bengkel_id: user.bengkel_id,
-      },
+      user: formatAuthenticatedUser(user),
     });
   } catch (error) {
     // Serahkan error ke Global Error Handler di app.js

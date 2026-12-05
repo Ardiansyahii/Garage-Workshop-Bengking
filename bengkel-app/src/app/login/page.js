@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Swal from "sweetalert2";
 import { motion } from "framer-motion";
@@ -31,6 +31,10 @@ export default function LoginPage() {
     password: "",
   });
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const googleBtnRef = useRef(null);
+
+  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -104,10 +108,98 @@ export default function LoginPage() {
     }
   };
 
+  // Google Sign-In: initialize SATU KALI + tombol resmi (renderButton).
+  // Tidak memakai prompt() / isDismissedMoment() lagi, sehingga warning
+  // GSI_LOGGER dan AbortError FedCM tidak muncul.
+  useEffect(() => {
+    if (!googleClientId) return;
+
+    let cancelled = false;
+
+    const handleCredential = async ({ credential }) => {
+      setIsGoogleLoading(true);
+      try {
+        const apiUrl = (
+          process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
+        ).replace(/\/$/, "");
+
+        const response = await fetch(`${apiUrl}/api/auth/google`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ credential }),
+        });
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || "Login Google gagal.");
+        }
+
+        localStorage.setItem("user", JSON.stringify(data.user));
+        localStorage.setItem("user_session", JSON.stringify(data.user));
+        localStorage.setItem("auth_token", data.token);
+        document.cookie = `user_role=${data.user.role}; path=/; max-age=86400`;
+
+        window.location.href = "/dashboard";
+      } catch (error) {
+        Swal.fire({
+          icon: "error",
+          title: "Login Google gagal",
+          text: error.message || "Gagal terhubung ke server backend.",
+          confirmButtonColor: "#171717",
+        });
+        setIsGoogleLoading(false);
+      }
+    };
+
+    const initGoogle = () => {
+      if (cancelled || !window.google?.accounts?.id || !googleBtnRef.current) {
+        return;
+      }
+
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: handleCredential,
+        use_fedcm_for_button: true,
+      });
+
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
+        type: "standard",
+        theme: "outline",
+        size: "large",
+        text: "continue_with",
+        shape: "rectangular",
+        logo_alignment: "center",
+        width: 340,
+      });
+    };
+
+    let script = null;
+
+    if (window.google?.accounts?.id) {
+      initGoogle();
+    } else {
+      script = document.querySelector("script[data-google-identity]");
+      if (!script) {
+        script = document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.async = true;
+        script.defer = true;
+        script.dataset.googleIdentity = "true";
+        document.head.appendChild(script);
+      }
+      script.addEventListener("load", initGoogle, { once: true });
+    }
+
+    return () => {
+      cancelled = true;
+      if (script) script.removeEventListener("load", initGoogle);
+    };
+  }, [googleClientId]);
+
   return (
     <main className="relative min-h-screen flex flex-col md:flex-row text-zinc-900 bg-[#FAFAFA] font-sans antialiased overflow-hidden selection:bg-zinc-900 selection:text-white">
       {/* BACKGROUND GLOBAL (gambar tetap, ditutup overlay putih agar bersih) */}
-      <div className="absolute inset-0 z-0 fixed pointer-events-none">
+      <div className="fixed inset-0 z-0 pointer-events-none">
         <img
           src="/banner-bg.png"
           alt="Background"
@@ -305,6 +397,38 @@ export default function LoginPage() {
               )}
             </button>
           </form>
+
+          <div className="relative my-6 flex items-center">
+            <div className="flex-1 border-t border-zinc-200" />
+            <span className="px-3 text-[11px] font-medium text-zinc-400">
+              atau masuk dengan
+            </span>
+            <div className="flex-1 border-t border-zinc-200" />
+          </div>
+
+          {/* TOMBOL GOOGLE (renderButton, mendukung FedCM) */}
+          {!googleClientId ? (
+            <p className="text-center text-xs text-red-500">
+              Login Google belum dikonfigurasi (NEXT_PUBLIC_GOOGLE_CLIENT_ID).
+            </p>
+          ) : (
+            <div className="relative flex justify-center min-h-[44px]">
+              <div
+                ref={googleBtnRef}
+                className={
+                  isGoogleLoading || isLoading
+                    ? "pointer-events-none opacity-60"
+                    : ""
+                }
+              />
+              {isGoogleLoading && (
+                <div className="absolute inset-0 flex items-center justify-center gap-2 text-sm font-semibold text-zinc-700">
+                  <Wrench className="h-4 w-4 animate-spin" /> Menghubungkan ke
+                  Google...
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="mt-8 pt-6 border-t border-zinc-200 text-center">
             <p className="text-xs text-zinc-500">
